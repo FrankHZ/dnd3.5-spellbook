@@ -9,6 +9,8 @@
   "categories.other": "其他",
   "categories.setting": "设定",
   "categories.supplement": "扩展",
+  "controls.class-sources": "按已启用的出版物限制扩展职业",
+  "controls.class-sources-hint": "启用任一已确认的来源书即可选择该职业。保留《玩家手册》职业和来源待核实的职业。已有选择继续生效。",
   "controls.search-label": "搜索出版物",
   "controls.search-placeholder": "按标题、缩写、系列或年份搜索",
   "controls.sort-label": "出版物排序",

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useClassScope } from "~/bootstrap/useClassScope";
 import { useBootstrap } from "~/bootstrap/useBootstrap";
 import {
   MultiSelectPicker,
@@ -27,14 +28,19 @@ export function ClassAndDomainSelector({
       : name;
   const { t } = useTranslation("spell-browse");
 
-  const classes = boot.classes.data?.items ?? [];
+  const { candidates, classById, label } = useClassScope(boot, classIds);
   const domains = boot.domains.data?.items ?? [];
 
-  const classItems: PickerItem[] = classes.map((c) => ({
-    id: c.id,
-    name: displayName(c),
-    group: c.prestige ? t("classes.prestige") : t("classes.base"),
-  }));
+  const classItems: PickerItem[] = [
+    ...new Set([...candidates, ...classIds]),
+  ].map((id) => {
+    const c = classById.get(id);
+    return {
+      id,
+      name: label(id, c ? displayName(c) : ""),
+      group: c?.prestige ? t("classes.prestige") : t("classes.base"),
+    };
+  });
 
   const domainItems: PickerItem[] = domains.map((d) => ({
     id: d.id,

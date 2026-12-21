@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useBootstrap } from "~/bootstrap/useBootstrap";
 import { PageHeader } from "~/components/PageHeader";
+import { Switch } from "~/components/ui/switch";
 import { StatusCard } from "~/components/StatusCard";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -357,6 +358,7 @@ export default function PublicationScopePage() {
   function resetDefaults() {
     setState((current) => ({
       ...current,
+      restrictClassSources: DEFAULT_STATE.restrictClassSources,
       selectedRulebookIds: DEFAULT_STATE.selectedRulebookIds,
     }));
   }
@@ -380,6 +382,33 @@ export default function PublicationScopePage() {
 
       <div className="space-y-4">
         <section className="app-publication-controls space-y-2 rounded-md border bg-card p-3 shadow-xs">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <label
+                htmlFor="restrict-class-sources"
+                className="text-sm font-medium"
+              >
+                {t("controls.class-sources")}
+              </label>
+              <p
+                id="class-sources-hint"
+                className="text-sm text-muted-foreground"
+              >
+                {t("controls.class-sources-hint")}
+              </p>
+            </div>
+            <Switch
+              id="restrict-class-sources"
+              aria-describedby="class-sources-hint"
+              checked={state.restrictClassSources}
+              onCheckedChange={(checked) =>
+                setState((current) => ({
+                  ...current,
+                  restrictClassSources: checked,
+                }))
+              }
+            />
+          </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               value={query}

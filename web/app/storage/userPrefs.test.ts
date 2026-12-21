@@ -16,6 +16,28 @@ describe("user preferences storage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("opts in only for a stored boolean and preserves empty book scope", () => {
+    for (const restrictClassSources of [undefined, "true", false]) {
+      localStorage.setItem(
+        LS_KEY_PREFS,
+        JSON.stringify({
+          storageVersion: 1,
+          restrictClassSources,
+        }),
+      );
+      expect(loadState().restrictClassSources).toBe(false);
+    }
+    saveState({
+      ...DEFAULT_STATE,
+      restrictClassSources: true,
+      selectedRulebookIds: [],
+    });
+    expect(loadState()).toMatchObject({
+      restrictClassSources: true,
+      selectedRulebookIds: [],
+    });
+  });
+
   it("loads defaults when storage is empty or invalid", () => {
     const detectedDefaultState = {
       ...DEFAULT_STATE,

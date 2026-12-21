@@ -9,6 +9,8 @@
   "categories.other": "Other",
   "categories.setting": "Campaign settings",
   "categories.supplement": "Supplements",
+  "controls.class-sources": "Limit extra classes to enabled publications",
+  "controls.class-sources-hint": "Enable any confirmed source to include a class. PHB classes and classes with unverified sources stay available. Existing selections remain active.",
   "controls.search-label": "Search publications",
   "controls.search-placeholder": "Search by title, abbreviation, family, or year",
   "controls.sort-label": "Sort publications",

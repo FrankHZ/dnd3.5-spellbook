@@ -1,6 +1,8 @@
 {
   "classes.base": "基础职业",
+  "classes.outside": "超出范围 · {{name}}",
   "classes.prestige": "进阶职业",
+  "classes.unverified": "{{name}} · 来源待核实",
   "errors.request-failed": "查询失败。",
   "filters.classes": "职业",
   "filters.classes-placeholder": "选择职业...",
