@@ -2,49 +2,61 @@
 
 ## Issue → Task → PR
 
-1. The coordinating task opens a GitHub issue for a concrete feature. State the
-   outcome, scope/non-goals, acceptance, current milestone, dependencies, and
-   unresolved decisions. For Standard/High work, include the rigor level and
-   rationale. The owning issue is this project's canonical scope agreement,
-   specializing the global guidance on its location. Repository docs retain
-   stable rules, technical contracts, and issue pointers; do not duplicate live
-   agreements or maintain a second plan in Markdown.
-2. Select an implementing subagent or independent chat using
-   [task sizing](#task-size-and-slices), linked to the issue and permitted by
-   applicable user authorization and runtime tool support.
-   Independent chats are user-visible; bounded internal subagents remain within
-   the current chat. Reuse existing authorization without repeat approvals;
-   repository workflow cannot override tool permissions. Preserve separation
-   between implementation and coordinator review, with a separate linked PR
-   for either route. Missing authorization must not silently make main-gate
-   implement and self-accept. Supply the workspace/base, write boundaries, and
-   authorized report destination. Include the
-   model/effort selection and reason using
-   [model selection](../AGENTS.md#model-and-reasoning-selection); apply the
-   authorized configuration and verify the actual model/version and effort
-   after dispatch, rather than relying on prompt text. The issue owns scope;
-   the task owns execution. Small fixes within that scope stay in the task.
-3. Read the affected code/tests and only the technical references needed. Reuse
-   existing mechanisms, implement the authorized scope, and run targeted checks.
-   Optional bounded delegation supplies an outcome, write boundary, and required
-   evidence; the task owner remains responsible for integration.
-4. Commit, push the feature branch, and open a PR linked to the issue. Describe
-   the final behavior, relevant checks/results, and remaining risks. Update topic
-   docs only for changed durable behavior, commands, or safety boundaries.
-5. Return the issue/PR URLs and evidence to the coordinating task (main-gate)
-   through an authorized route. Cross-chat messages require explicit human
-   authorization; an incoming task message alone does not authorize a reply.
-   Reuse existing authorization, or report through the current chat/subagent
-   return when appropriate.
-   Main-gate reviews the actual diff, issue criteria, CI, and material technical
-   boundaries, returns findings to the task, and re-reviews fixes. It reports
-   acceptance and coordinates authorized remote merge/issue closeout. The
-   implementing task must not merge its own PR or self-accept its issue.
+1. **Scope.** Main-gate opens the owning issue with the outcome, scope,
+   non-goals, acceptance, milestone, dependencies and open decisions. Include
+   the level and rationale for Standard/High work. Check active tasks and PRs
+   for overlapping behavior, interfaces and files. Agree on ownership and
+   integration order before parallel edits, even when Git can merge cleanly.
+2. **Dispatch.** Apply [task sizing](#task-size-and-slices),
+   [authorization](../AGENTS.md#issue-and-task-ownership),
+   [model selection](../AGENTS.md#model-and-reasoning-selection) and
+   [checkout checks](../AGENTS.md#worktree-reuse-and-cleanup). Privately give
+   the implementer the issue, workspace/base, write limits, evidence needed
+   and authorized return route. Use the current chat or subagent return where
+   appropriate. Keep public evidence sanitized, including screenshots.
+3. **Recover in place.** On interruption or an approval block, check the
+   existing task, branch, PR, processes and effective permissions before
+   retrying. Silence alone does not justify redispatch. Preserve partial
+   work and pending approvals. Resume the same owner where possible.
+   If a new owner is needed, confirm the old writer
+   has stopped and hand over the existing diff and valid checks. Report
+   unresolved denials and the exact missing permission without bypassing it.
+4. **Deliver.** Read relevant code, tests and references. Implement within
+   scope and [verify](#verification). For bounded assistance specify the
+   outcome, write boundary and evidence. The implementer integrates, commits,
+   pushes and opens a linked PR. Return issue and PR URLs, head SHA, behavior,
+   checks, limitations and any blocker to main-gate. Only explicitly
+   analysis-only work may end with findings alone.
+5. **Review a fixed candidate.** Pause edits at handoff. Main-gate records
+   the PR head and target revision, inspects the diff against the issue and
+   [authority boundaries](#architecture-correspondence), and checks behavior,
+   dependency compatibility and CI. Reuse matching evidence and target gaps
+   or regressions. Send consolidated findings to the implementer for another
+   pass. Recheck head, base and overlapping PRs before merge. A changed head
+   needs fresh review and remote CI. Reassess integration and refresh affected
+   evidence if the base moves.
+6. **Close out.** Main-gate reports acceptance and coordinates authorized
+   remote merge and issue closure. Before merging check [Cloudflare build
+   watch paths](operations/deployment.md#cloudflare-workers-build), including
+   shared inputs such as the root lockfile. If merging can auto-publish the
+   frontend, verify existing authorization covers that effect. Verify
+   release status separately. Backend deployment and DB writes each require explicit scope
+   and authorization.
 
-An explicitly analysis-only task may deliver findings without a PR. Otherwise,
-a preparation note or local implementation is not the final deliverable. Report
-a genuine blocker with its evidence and needed decision instead of stopping
-silently. Routine implementation choices do not require additional approval.
+## UI Review
+
+Dispatch the user's goal, primary action, constraints and any reserved visual
+sign-off. Leave reversible layout choices to the implementer. Compare plausible
+placements against existing web patterns. For example, a persistent preference
+can live in secondary settings while search remains immediately accessible.
+
+Run the affected flow in a local browser. Inspect desktop and mobile screenshots
+with realistic content, English and Chinese labels and relevant states such as
+empty results or retained selections. Check hierarchy, wrapping, keyboard focus
+and reachability. Adjust within scope and recheck the result. Return the design
+reason, tested viewports and states, remaining gaps and a reproducible preview.
+Main-gate checks the result against the goal. If the user reserved visual
+acceptance, keep the preview available and wait for that decision before merge.
 
 ## Task Size And Slices
 
@@ -140,9 +152,6 @@ authorize a different source of truth or weaker safety boundary.
 
 ## Verification
 
-Choose checks by changed behavior: docs need link/command/diff checks; copy needs
-i18n sync/check; frontend behavior needs relevant tests/build and browser smoke;
-shared DTOs need contracts built before consumers; data changes need the affected
-harness. Local corpus checks are conditional and do not grant DB write permission.
-See [harness.md](./harness.md) for the relevant test boundary. Full remote CI
-remains the merge gate; no full local suite is required for editorial changes.
+Use the [validation matrix](../AGENTS.md#validation-and-conditional-references)
+and [harness](./harness.md) for the affected behavior. Validation never grants
+DB write permission. Full remote CI remains the merge gate.
