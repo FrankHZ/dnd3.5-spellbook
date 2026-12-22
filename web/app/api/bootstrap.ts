@@ -1,5 +1,6 @@
 import { apiGet } from "./http";
 import {
+  type PublicationStatsResponse,
   type ClassListResponse,
   type DomainListResponse,
   type EditionListResponse,
@@ -11,6 +12,9 @@ export const getEditions = (signal?: AbortSignal) =>
 
 export const getRulebooks = (signal?: AbortSignal) =>
   apiGet<RulebookListResponse>("/api/rulebooks", signal);
+
+export const getPublicationStats = (signal?: AbortSignal) =>
+  apiGet<PublicationStatsResponse>("/api/rulebooks/publication-stats", signal);
 
 export const getClasses = (
   includePrestige: boolean,

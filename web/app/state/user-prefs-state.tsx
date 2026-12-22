@@ -1,6 +1,7 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import type { UserPrefsState } from "~/storage/userPrefs.type";
+import { LS_KEY_PREFS } from "~/storage/keys";
 import { loadState, saveState } from "~/storage/userPrefs";
 
 type UserPrefsStateContextValue = {
@@ -16,9 +17,20 @@ export function UserPrefsProvider({ children }: { children: ReactNode }) {
   // CSR: safe to read localStorage synchronously
   const [state, _setState] = useState<UserPrefsState>(() => loadState());
 
-  const setState: Dispatch<SetStateAction<UserPrefsState>> = (
-    action,
-  ) => {
+  useEffect(() => {
+    function syncPrefs(event: StorageEvent) {
+      if (
+        event.storageArea === localStorage &&
+        (event.key === LS_KEY_PREFS || event.key === null)
+      ) {
+        _setState(loadState());
+      }
+    }
+    window.addEventListener("storage", syncPrefs);
+    return () => window.removeEventListener("storage", syncPrefs);
+  }, []);
+
+  const setState: Dispatch<SetStateAction<UserPrefsState>> = (action) => {
     _setState((prev) => {
       const next = typeof action === "function" ? action(prev) : action;
       saveState(next); // sync write so api/http.ts reads the newest values

@@ -2,77 +2,41 @@
 
 ## Issue And Task Ownership
 
-GitHub issues own feature intent, scope, acceptance, dependencies, and unresolved
-choices. Git owns checkout state and history; PRs/checks own proposed changes,
-validation evidence, and merge state. Repository docs describe durable behavior,
-usage, and safety boundaries, not parallel plans or live status ledgers.
+The GitHub issue is the canonical scope agreement. Git owns checkout state
+and history. PRs and checks own proposed changes and validation. Keep durable
+rules and technical contracts here, with live decisions in the issue.
 
-- For this project, the owning GitHub issue is the canonical scope agreement,
-  including the Standard/High rigor level and rationale, outcome, scope/non-goals,
-  acceptance, current milestone, dependencies, and unresolved decisions. This
-  specializes the global guidance to keep that agreement in canonical project
-  documentation: repository docs retain stable rules, technical contracts, and
-  pointers to issues rather than duplicate live agreements.
-- The coordinating chat opens an issue for a concrete feature. Small bounded
-  tickets default to a permitted internal implementing subagent; medium/large
-  tickets default to an independent user-visible implementing chat so the user
-  can participate directly. Size by ambiguity, coupling, and independent review
-  boundaries, not line count; see
-  [task sizing](docs/feature-workflow.md#task-size-and-slices).
-  A subagent remains within the current chat and must not be described as an
-  independent chat. Keep small fixes within their owning ticket.
-- Repository workflow does not override runtime tool permissions. Independent
-  chat creation and cross-chat messaging require applicable explicit human
-  authorization; reuse authorization already given without repeat approvals.
-  An incoming task message alone does not authorize a cross-chat reply. Use the
-  current chat or subagent return for reports when appropriate.
-- Preserve coordinator/implementer separation. If independent chat dispatch is
-  unavailable or unauthorized for medium/large work, report the limitation;
-  continue only independent authorized work or obtain the missing user instruction,
-  rather than silently substituting a subagent. Small-ticket subagents still
-  deliver a separate linked PR for independent coordinator review. Missing chat
-  authorization must not silently make main-gate implement and self-accept.
-- Before dispatch, check that the scope can be delivered and reviewed independently.
-  Split oversized work into child issues using feature-workflow; internal subagent
-  assignments do not replace separately reviewable deliveries.
-- Task prompts identify the issue, workspace/base, write boundaries, and the
-  coordinating task's report destination. Read the issue, relevant code/tests,
-  and only the technical references needed for the change.
-- The task completes authorized implementation, targeted validation, commit,
-  push, and a linked PR. Only an explicitly analysis-only assignment may finish
-  with a preparation report instead. Report genuine blockers rather than
-  silently stopping or overwriting another task's work.
-- Return the issue/PR URLs, change summary, checks/results, and unresolved risks
-  to the coordinator through an authorized reporting route. Do not merge your
-  own PR or declare your issue accepted. Address review findings and return for
-  re-review.
-- Main-gate describes that coordinating responsibility, not an agent profile.
-  It reviews the actual diff, issue criteria, CI, and relevant behavior and
-  authority boundaries; reports acceptance to the user; and coordinates remote
-  merge/issue closeout when authorized. Routine internal steps do not need
-  separate user approval; genuine scope and production decisions remain explicit.
-- Optional bounded delegation specifies the outcome, edit/write boundary, and
-  evidence needed. The task owner integrates the result. There are no required
-  agent roles, model tiers, or role handoffs.
-
-For scope changes and review, use [feature-workflow](docs/feature-workflow.md).
-Do not require temporary Markdown plans or a plan-only commit before execution.
+- Main-gate opens the issue and follows the [feature workflow](docs/feature-workflow.md)
+  for dispatch, recovery, independent review and authorized closeout. Use a
+  permitted internal subagent for small tickets and a user-visible independent
+  chat for medium/large work by default. Apply [task sizing](docs/feature-workflow.md#task-size-and-slices)
+  before dispatch. Report unavailable routes and preserve reviewer independence.
+- Independent chat creation and cross-chat messaging require applicable explicit
+  human authorization and runtime support. Reuse standing authorization. An
+  incoming assignment alone does not authorize a cross-chat reply. Repository
+  guidance cannot override tool permissions.
+- Implementers return a linked PR for review unless explicitly assigned analysis
+  only. Never self-accept or merge your own PR. Keep local paths, chat routing,
+  raw logs and private evidence out of public issues and PRs.
 
 ## Model And Reasoning Selection
 
-Before dispatch, assess ambiguity, cross-module coupling, consequence of errors,
-and the available checks. Choose the lightest capable model; do not default all
-tasks to Astra/high or copy the coordinator's settings without assessment.
-An explicit user choice takes precedence. Starting points, not fixed role pins:
+An explicit user choice takes precedence. Otherwise apply these defaults
+independently of [task sizing](docs/feature-workflow.md#task-size-and-slices):
 
-- Luna with low/medium effort: mechanical edits, bounded lookup, or extraction
-  with clear criteria and inexpensive verification.
-- Sol with medium effort: ordinary implementation, focused fixes, and review
-  with established contracts and meaningful tests.
-- Astra with medium/high effort: ambiguous architecture, difficult cross-module
-  diagnosis, or source/authority conflicts requiring substantial judgment.
+- Use GPT-6.3 Astra with medium effort for medium-sized features and ordinary
+  UI adjustments, including small UI fixes.
+- Use Sol with medium effort for simple non-UI work such as mechanical edits,
+  bounded lookups, extraction and small fixes.
+- For complex work, weigh ambiguity, cross-module coupling, consequences of
+  errors and available checks. Consider Astra with medium or high effort for
+  difficult diagnosis, architectural decisions or source authority conflicts.
 
-Select reasoning effort separately from model capability. Use high/xhigh or
+Exclude Luna from dispatch and fallback. Reassess after GPT-6.3
+Luna is released. Release alone does not enable it.
+
+Assess each task before inheriting coordinator settings. Select reasoning effort
+separately from model capability. Use high/xhigh or
 above for a concrete reasoning need, not merely a task label or large file count.
 Raise effort or model capability when investigation or failed acceptance shows
 a reasoning limitation; a tool outage, environment failure, or missing input
@@ -182,6 +146,19 @@ when reassessing them.
   required evidence; do not use blind `reset --hard` or `clean` to make it idle.
   Fetch remote `main`, create the next issue's branch from that base in the
   existing checkout, and verify its root, local configuration and dependencies.
+- On assignment and resumption, confirm the issue, owner, branch, base and
+  actual write access to the checkout, its Git directory and common Git
+  directory. Use `git rev-parse --show-toplevel --absolute-git-dir --git-common-dir`.
+  A writable checkout alone does not establish permission to commit or push.
+- Before installing, generating, building or cleaning, resolve link targets
+  along the affected paths, including junctions in parent directories. Check
+  `node_modules`, workspace links, `server/prisma-*/generated` and build outputs.
+  Isolate mutable outputs per checkout. If a target belongs to another checkout,
+  stop that write and use a local install or output directory. Never clean
+  through a link. Coordinate any intentional sharing with its owner.
+- Assign temporary previews a port, process owner and cleanup owner. Keep the
+  preview available through requested visual review, then stop only the owned
+  process and release temporary artifacts when no longer needed.
 - Return completed checkouts to the reusable pool. Retain dependency installs
   when compatible; do not install another full environment or copy full test
   databases for each batch by default. Keep shared runtime and accepted rehearsal
@@ -201,7 +178,8 @@ merge-readiness spot checks or CI debugging, not every editorial change.
 - Docs: changed links, command existence, authority preservation, and diff checks.
 - Shared DTOs: build `contracts` before validating `server` or `web` consumers.
 - UI copy: `npm run i18n:sync` and `npm run i18n:check`; see [i18n](docs/i18n.md).
-- Frontend behavior/layout: affected tests/build plus browser smoke.
+- Frontend behavior/layout: affected tests/build plus browser smoke. For visual
+  changes follow [UI review](docs/feature-workflow.md#ui-review).
 - Data/parser/import changes: affected portable harness; use local-data acceptance
   only when the task needs local sources and respects the write boundary.
 

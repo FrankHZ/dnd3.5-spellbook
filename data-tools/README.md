@@ -44,6 +44,10 @@ owning workflow's explicit authorization.
 
 ## Choose The Relevant Operation
 
+- [Readonly action context QA and bounded terminology frequencies](../docs/operations/action-qa.md)
+- [Readonly saving-throw field/body context QA](../docs/operations/save-qa.md)
+- [Fixed accepted action-clause corrections and search recovery](../docs/operations/action-corrections.md)
+- [Fixed rollout successor and ordered action-patch recovery](../docs/operations/action-rollout.md)
 - [CHM parsing and Chinese imports](../docs/operations/import-workflow.md#chm-and-entity-translations)
 - [Read-only CHM class-source directory scanning and proposals](../docs/operations/class-sources.md)
 - [Accepted bounded class-source mapping check/import](../docs/operations/class-sources.md#accepted-mapping-import)
@@ -185,3 +189,16 @@ readonly by default and `--apply` only under the owning local write authorizatio
 It preserves SC and existing CHM, composes honest fallback and coordinates atomic
 overlay plus maintained FTS recovery. See [accepted non-SC closeout](../docs/operations/import-workflow.md#accepted-non-sc-dice-closeout).
 Run `dice:closeout:write:test` for synthetic transaction, recovery and path checks.
+
+Use `save:corrections` for the fixed accepted #641/#643 saving clauses, after
+completed #629 and #637. It defaults to readonly preflight; operator writes need
+explicit authorization. See [operation and recovery](../docs/operations/save-corrections.md)
+and run `save:corrections:test` for synthetic ordering, transaction and FTS checks.
+
+Use `bonus:qa` for compact readonly bonus-type candidates/frequencies. Freeze a
+bounded review selection before reading full contexts; literal seeds are not
+semantic passes. See [bonus QA](../docs/operations/bonus-qa.md) and run `bonus:qa:test`.
+
+Use `units:qa` for compact readonly unit/duration field, header and body candidates.
+Freeze a bounded selection before semantic reading; no conversion or semantic pass
+is inferred. See [units QA](../docs/operations/units-qa.md) and run `units:qa:test`.

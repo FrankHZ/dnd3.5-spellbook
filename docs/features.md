@@ -269,6 +269,13 @@ Current behavior:
   counted once per record rather than by translated variant or spell-list row
 - long class lists preview three identities and expand independently of scope
   selection; accepted cover metadata has a normal missing/failed-image fallback
+- the optional class source switch defaults to off and resets with publication
+  defaults. Browse, Search and prepared recommendations start with the existing
+  `/api/classes` spell availability and prestige scope. Any supported source
+  in the effective rulebooks qualifies via `/api/rulebooks/publication-stats`.
+  PHB classes are exempt. Missing evidence (including older servers) keeps
+  candidates marked unverified. Out-of-scope selections remain active and
+  removable. A separate all-book lookup resolves missing names only.
 - users can search publications by title, abbreviation, family, or year
 - users can sort cards within each existing category/family by publication date
   or display abbreviation; category and family ordering stays stable

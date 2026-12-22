@@ -3,12 +3,18 @@ import type {
   PublicationStats,
   Rulebook,
 } from "@dnd/contracts";
-import { ArrowUpDown } from "lucide-react";
+import { ArrowUpDown, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useBootstrap } from "~/bootstrap/useBootstrap";
 import { PageHeader } from "~/components/PageHeader";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "~/components/ui/popover";
+import { Switch } from "~/components/ui/switch";
 import { StatusCard } from "~/components/StatusCard";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -21,8 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { useQuery } from "@tanstack/react-query";
-import { getPublicationStats } from "~/api/publications";
+import { usePublicationStats } from "~/bootstrap/usePublicationStats";
 import { PublicationCard } from "./PublicationCard";
 import { useDisplayPrefs } from "~/features/display/useDisplayPrefs";
 import { getRulebookDisplay } from "~/i18n/display/rulebook";
@@ -283,11 +288,7 @@ export default function PublicationScopePage() {
   const { t } = useTranslation("publications");
   const { state, setState } = useUserPrefs();
   const { boot, rulebooks, displayRulebook } = usePublicationRulebooks();
-  const { queryKey } = useAppI18n();
-  const statsQuery = useQuery({
-    queryKey: ["publicationStats", queryKey],
-    queryFn: ({ signal }) => getPublicationStats(signal),
-  });
+  const statsQuery = usePublicationStats();
   const stats = useMemo<PublicationCardStats>(
     () => ({
       byBook: new Map(
@@ -346,6 +347,7 @@ export default function PublicationScopePage() {
   function resetDefaults() {
     setState((current) => ({
       ...current,
+      restrictClassSources: DEFAULT_STATE.restrictClassSources,
       selectedRulebookIds: DEFAULT_STATE.selectedRulebookIds,
     }));
   }
@@ -369,8 +371,9 @@ export default function PublicationScopePage() {
 
       <div className="space-y-4">
         <section className="app-publication-controls space-y-2 rounded-md border bg-card p-3 shadow-xs">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-2">
             <Input
+              className="basis-full sm:min-w-40 sm:flex-1"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("controls.search-placeholder")}
@@ -382,9 +385,12 @@ export default function PublicationScopePage() {
             >
               <SelectTrigger
                 aria-label={t("controls.sort-label")}
-                className="w-full sm:w-44"
+                className="min-w-fit flex-auto sm:w-48 sm:flex-none"
               >
-                <ArrowUpDown className="size-4" aria-hidden="true" />
+                <ArrowUpDown
+                  className="hidden size-4 sm:block"
+                  aria-hidden="true"
+                />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -392,6 +398,58 @@ export default function PublicationScopePage() {
                 <SelectItem value="abbr">{t("sort.abbr")}</SelectItem>
               </SelectContent>
             </Select>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  id="class-source-options"
+                  type="button"
+                  variant={state.restrictClassSources ? "secondary" : "ghost"}
+                  data-active={state.restrictClassSources}
+                  className="data-[active=true]:text-primary"
+                >
+                  <SlidersHorizontal
+                    className="hidden min-[380px]:block"
+                    aria-hidden="true"
+                  />
+                  {state.restrictClassSources
+                    ? t("controls.class-options-on")
+                    : t("controls.class-options")}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                collisionPadding={12}
+                aria-labelledby="class-sources-label"
+                className="w-80 max-w-[calc(100vw-1.5rem)]"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <label
+                    id="class-sources-label"
+                    htmlFor="restrict-class-sources"
+                    className="text-sm font-medium"
+                  >
+                    {t("controls.class-sources")}
+                  </label>
+                  <Switch
+                    id="restrict-class-sources"
+                    aria-describedby="class-sources-hint"
+                    checked={state.restrictClassSources}
+                    onCheckedChange={(checked) =>
+                      setState((current) => ({
+                        ...current,
+                        restrictClassSources: checked,
+                      }))
+                    }
+                  />
+                </div>{" "}
+                <p
+                  id="class-sources-hint"
+                  className="mt-2 text-sm text-muted-foreground"
+                >
+                  {t("controls.class-sources-hint")}
+                </p>
+              </PopoverContent>
+            </Popover>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button

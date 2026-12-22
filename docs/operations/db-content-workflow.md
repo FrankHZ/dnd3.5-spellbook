@@ -22,6 +22,10 @@ It does not cover:
 - broad rules/content schema redesign
 - raw/source data publication in the parent repo
 
+The fixed [saving clause operation](save-corrections.md) consumes independently
+accepted #641/#643 clauses after completed #629 and #637. Its readonly preflight,
+authority boundaries and recovery contract remain with that owner.
+
 ## Source Of Truth
 
 For resumed dice Chinese QA, the matched database English name/body and mechanics
@@ -191,6 +195,13 @@ The accepted eight-target Cityscape DB-English handoff uses the
 read-only check, authorized apply and exact recovery through derived search.
 It preserves the complete SC 86 text/summary/provenance and normalized build,
 requires its fixed original acceptance, and is not a writer for arbitrary books.
+
+The [accepted local action-clause owner](./action-corrections.md) binds its seven
+specific clauses and complete before-state separately. It supports three exact
+effective replacements and one absence-guarded overlay, preserving original
+ownership and truthful clause-only API metadata. It reuses the staged search
+recovery path without weakening the older insert-only owners or authorizing
+operator writes.
 
 ## Standard Handoff Flow
 

@@ -41,7 +41,6 @@ export function useBootstrap(includePrestige?: boolean) {
     ],
     queryFn: ({ signal }) =>
       getClasses(includePrestige, state.selectedRulebookIds, signal),
-    placeholderData: keepPreviousData,
     staleTime: Infinity,
   });
 

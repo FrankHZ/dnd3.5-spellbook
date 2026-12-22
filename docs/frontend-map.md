@@ -55,7 +55,7 @@ Purpose:
 
 - page entry: `web/app/features/publications/PublicationScopePage.tsx`
 - individual card: `web/app/features/publications/PublicationCard.tsx`
-- aggregate statistics API: `web/app/api/publications.ts`
+- shared statistics query: `web/app/bootstrap/usePublicationStats.ts`
 - grouping helper: `web/app/features/publications/publication-groups.ts`
 
 Purpose:
