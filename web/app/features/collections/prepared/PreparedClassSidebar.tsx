@@ -193,7 +193,7 @@ export function PreparedClassAndDomainSidebar({
                                 ? t("common.class")
                                 : t("common.domain")}
                             </PreparedTypePill>
-                            <div className="min-w-0 truncate">{opt.name}</div>
+                            <div className="min-w-0 wrap-anywhere">{opt.name}</div>
                           </div>
                         </div>
 
@@ -247,7 +247,7 @@ export function PreparedClassAndDomainSidebar({
                                 : t("common.domain")}
                             </PreparedTypePill>
                             <div className="min-w-0 flex-1">
-                              <div className="truncate">{candidate.name}</div>
+                              <div className="wrap-anywhere">{candidate.name}</div>
                               <div className="text-xs text-muted-foreground">
                                 {t("prepared.sidebar.occurrence-count", {
                                   count: candidate.count,

@@ -261,6 +261,13 @@ Current behavior:
   abbreviations, falling back to source abbreviations when no display override
   exists; publication year/date or source URL appears when the API exposes it,
   while review-oriented metadata stays out of the reader-facing index
+- the optional class source switch defaults to off and resets with publication
+  defaults. Browse, Search and prepared recommendations start with the existing
+  `/api/classes` spell availability and prestige scope. Any supported source
+  in the effective rulebooks qualifies via `/api/rulebooks/publication-stats`.
+  PHB classes are exempt. Missing evidence (including older servers) keeps
+  candidates marked unverified. Out-of-scope selections remain active and
+  removable. A separate all-book lookup resolves missing names only.
 - users can search publications by title, abbreviation, family, or year
 - users can sort rows within each existing category/family by publication date
   or display abbreviation; category and family ordering stays stable
