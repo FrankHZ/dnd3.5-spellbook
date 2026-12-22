@@ -3,7 +3,7 @@ import type {
   PublicationStats,
   Rulebook,
 } from "@dnd/contracts";
-import { ArrowUpDown, SlidersHorizontal } from "lucide-react";
+import { ArrowUpDown, ScrollText, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -116,40 +116,39 @@ function CategoryLabel({ category }: { category: PublicationCategory }) {
   }
 }
 
-type PublicationCardStats = {
-  byBook: Map<number, PublicationStats>;
-  pending: boolean;
-  error: boolean;
-};
+type PublicationCardStats = Map<number, PublicationStats>;
 
-function PublicationRulebookCard({
-  rulebook,
-  selected,
-  onCheckedChange,
+function PublicationGrid({
+  rulebooks,
+  selectedRulebookSet,
+  onRulebookCheckedChange,
   stats,
 }: {
-  rulebook: Rulebook;
-  selected: boolean;
-  onCheckedChange: (id: number, checked: boolean) => void;
+  rulebooks: Rulebook[];
+  selectedRulebookSet: Set<number>;
+  onRulebookCheckedChange: (id: number, checked: boolean) => void;
   stats: PublicationCardStats;
 }) {
   const { lang } = useAppI18n();
   const displayPrefs = useDisplayPrefs();
   const meta = useMetaI18n();
   return (
-    <PublicationCard
-      rulebook={rulebook}
-      displayName={getRulebookDisplay(meta, rulebook, lang).name}
-      lang={lang}
-      classNamesWithEnglish={
-        displayPrefs.zhDisplay.classDomainLabelsWithEnglish
-      }
-      selected={selected}
-      onCheckedChange={onCheckedChange}
-      stats={stats.byBook.get(rulebook.id)}
-      statsPending={stats.pending}
-      statsError={stats.error}
-    />
+    <FieldGroup className="grid grid-cols-1 gap-2 p-2 min-[360px]:grid-cols-2 min-[540px]:grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))]">
+      {rulebooks.map((rulebook) => (
+        <PublicationCard
+          key={rulebook.id}
+          rulebook={rulebook}
+          displayName={getRulebookDisplay(meta, rulebook, lang).name}
+          lang={lang}
+          classNamesWithEnglish={
+            displayPrefs.zhDisplay.classDomainLabelsWithEnglish
+          }
+          selected={selectedRulebookSet.has(rulebook.id)}
+          onCheckedChange={onRulebookCheckedChange}
+          stats={stats.get(rulebook.id)}
+        />
+      ))}
+    </FieldGroup>
   );
 }
 
@@ -173,7 +172,7 @@ function PublicationFamilyCard({
 
   return (
     <section className="border-t first:border-t-0">
-      <div className="app-publication-family-header flex items-center justify-between gap-4 px-4 py-2.5">
+      <div className="app-publication-family-header flex items-center justify-between gap-4 px-3 py-1.5">
         <Field orientation="horizontal" className="min-w-0">
           <Checkbox
             id={checkboxId}
@@ -194,19 +193,12 @@ function PublicationFamilyCard({
         </span>
       </div>
 
-      <div className="p-3 sm:p-4">
-        <FieldGroup className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3">
-          {family.rulebooks.map((rulebook) => (
-            <PublicationRulebookCard
-              key={rulebook.id}
-              rulebook={rulebook}
-              selected={selectedRulebookSet.has(rulebook.id)}
-              onCheckedChange={onRulebookCheckedChange}
-              stats={stats}
-            />
-          ))}
-        </FieldGroup>
-      </div>
+      <PublicationGrid
+        rulebooks={family.rulebooks}
+        selectedRulebookSet={selectedRulebookSet}
+        onRulebookCheckedChange={onRulebookCheckedChange}
+        stats={stats}
+      />
     </section>
   );
 }
@@ -230,7 +222,7 @@ function PublicationCategorySection({
 
   return (
     <section className="app-publication-section overflow-hidden rounded-md border bg-card shadow-xs">
-      <div className="app-publication-category-header flex items-center justify-between gap-4 px-4 py-2.5">
+      <div className="app-publication-category-header flex items-center justify-between gap-4 px-3 py-1.5">
         <Field orientation="horizontal" className="min-w-0">
           <Checkbox
             id={checkboxId}
@@ -266,19 +258,12 @@ function PublicationCategorySection({
           ))}
         </div>
       ) : (
-        <div className="p-3 sm:p-4">
-          <FieldGroup className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3">
-            {group.rulebooks.map((rulebook) => (
-              <PublicationRulebookCard
-                key={rulebook.id}
-                rulebook={rulebook}
-                selected={selectedRulebookSet.has(rulebook.id)}
-                onCheckedChange={onRulebookCheckedChange}
-                stats={stats}
-              />
-            ))}
-          </FieldGroup>
-        </div>
+        <PublicationGrid
+          rulebooks={group.rulebooks}
+          selectedRulebookSet={selectedRulebookSet}
+          onRulebookCheckedChange={onRulebookCheckedChange}
+          stats={stats}
+        />
       )}
     </section>
   );
@@ -290,14 +275,11 @@ export default function PublicationScopePage() {
   const { boot, rulebooks, displayRulebook } = usePublicationRulebooks();
   const statsQuery = usePublicationStats();
   const stats = useMemo<PublicationCardStats>(
-    () => ({
-      byBook: new Map(
+    () =>
+      new Map(
         (statsQuery.data?.items ?? []).map((row) => [row.rulebookId, row]),
       ),
-      pending: statsQuery.isPending,
-      error: statsQuery.isError,
-    }),
-    [statsQuery.data, statsQuery.isPending, statsQuery.isError],
+    [statsQuery.data],
   );
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<PublicationSort>("date");
@@ -355,12 +337,15 @@ export default function PublicationScopePage() {
   const { isLoading, isError } = getPublicationQueryState(boot);
 
   return (
-    <div className="page-side">
+    <div className="page-wide space-y-3 px-2 sm:px-4">
       <PageHeader
+        className="grid grid-cols-[1fr_auto] items-start gap-2"
         title={t("page.title")}
-        description={t("page.description")}
+        description={
+          <span className="max-sm:sr-only">{t("page.description")}</span>
+        }
         actions={
-          <span className="text-sm tabular-nums text-muted-foreground">
+          <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
             {t("summary.selected", {
               selected: state.selectedRulebookIds.length,
               total: rulebooks.length,
@@ -369,9 +354,9 @@ export default function PublicationScopePage() {
         }
       />
 
-      <div className="space-y-4">
-        <section className="app-publication-controls space-y-2 rounded-md border bg-card p-3 shadow-xs">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-2">
+        <section className="app-publication-controls flex flex-col gap-2 rounded-md border bg-card p-2 shadow-xs lg:flex-row lg:items-center">
+          <div className="flex flex-1 flex-wrap items-center gap-2">
             <Input
               className="basis-full sm:min-w-40 sm:flex-1"
               value={query}
@@ -451,7 +436,7 @@ export default function PublicationScopePage() {
               </PopoverContent>
             </Popover>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1 max-sm:[&>button]:px-2 max-sm:[&>button]:text-xs">
             <Button
               type="button"
               variant="outline"
@@ -494,8 +479,13 @@ export default function PublicationScopePage() {
           </div>
         </section>
 
-        <p className="text-xs leading-5 text-muted-foreground">
-          {t("summary.entries-description")}
+        <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
+          <ScrollText className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          {statsQuery.isPending
+            ? t("status.stats-loading")
+            : statsQuery.isError && !statsQuery.data
+              ? t("status.stats-unavailable")
+              : t("summary.entries-description")}
         </p>
 
         {isLoading ? (

@@ -1,12 +1,19 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import type { PublicationStats, Rulebook } from "@dnd/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import en from "../../../public/locales/en/publications.json";
 import zh from "../../../public/locales/zh/publications.json";
 import { PublicationCard } from "./PublicationCard";
+
+// Static rendering omits portals. Keep the real trigger and inspect the panel separately.
+vi.mock("~/components/ui/popover", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/components/ui/popover")>()),
+  PopoverContent: ({ children }: { children: ReactNode }) =>
+    createElement("aside", null, children),
+}));
 
 const book: Rulebook = {
   id: 6,
@@ -76,8 +83,6 @@ async function render(
   stats: PublicationStats | undefined,
   lang: "en" | "zh" = "en",
   options: {
-    pending?: boolean;
-    error?: boolean;
     book?: Rulebook;
     withEnglish?: boolean;
   } = {},
@@ -101,8 +106,6 @@ async function render(
         classNamesWithEnglish: options.withEnglish ?? false,
         selected: true,
         stats,
-        statsPending: options.pending ?? false,
-        statsError: options.error ?? false,
         onCheckedChange: () => {},
       }),
     ),
@@ -120,14 +123,17 @@ describe("publication card", () => {
     const html = await render(known);
     expect(html).toContain("1,001");
     expect(html).toContain("entries on this site");
-    expect(html).toContain("Confirmed classes · partial list");
-    expect(html).toContain("Maneuvers");
-    expect(html).toContain("Infusions");
-    expect(html).toContain("Prestige");
-    expect(html).not.toContain("Fourth hidden class");
-    expect(html).toContain("+1 more class");
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('aria-controls="publication-classes-6"');
+    const [preview, panel] = html.split("<aside>");
+    expect(preview).toContain("First");
+    expect(preview).toContain("+3");
+    expect(preview).not.toContain("Fourth hidden class");
+    expect(preview).not.toContain("Confirmed classes");
+    expect(preview).toContain('aria-expanded="false"');
+    expect(panel).toContain("Confirmed classes (partial)");
+    expect(panel).toContain("Maneuvers");
+    expect(panel).toContain("Infusions");
+    expect(panel).toContain("Prestige");
+    expect(panel).toContain("Fourth hidden class");
     expect(html).toContain('id="publication-rulebook-6"');
     expect(html).not.toContain("private-revision");
     expect(html).not.toContain("bounded-candidates");
@@ -141,7 +147,7 @@ describe("publication card", () => {
     Reflect.deleteProperty(legacy, "classSources");
     const html = await render(legacy);
     expect(html).toContain("1,001");
-    expect(html).toContain("Class sources not yet confirmed");
+    expect(html).not.toContain("aria-expanded");
   });
 
   it("distinguishes a true zero site spell count from unknown or excluded-only class sources", async () => {
@@ -151,27 +157,20 @@ describe("publication card", () => {
         siteSpellCount: 0,
         classSources: { ...known.classSources, coverage, supported: [] },
       });
-      expect(html).toContain("Class sources not yet confirmed");
+      expect(html).not.toContain("aria-expanded");
       expect(html).toContain(">0</span>");
       expect(html).not.toContain("0 classes");
-      expect(html).not.toContain("Confirmed classes · partial list");
+      expect(html).not.toContain("Class sources not yet confirmed");
     }
   });
 
-  it("keeps selection available while missing or failed aggregate data never becomes zero", async () => {
-    for (const options of [{ pending: true }, { error: true }]) {
-      const html = await render(undefined, "en", options);
-      expect(html).toContain("—");
-      expect(html).toContain("entries on this site");
-      expect(html).not.toContain("card.site-entries");
-      expect(html).not.toContain(">0</span>");
-      expect(html).toContain('aria-checked="true"');
-      expect(html).toContain(
-        options.pending
-          ? "Loading counts and class sources"
-          : "Counts and class sources are unavailable",
-      );
-    }
+  it("keeps selection available without inventing counts when stats are absent", async () => {
+    const html = await render(undefined);
+    expect(html).toContain("—");
+    expect(html).toContain("entries on this site");
+    expect(html).not.toContain(">0</span>");
+    expect(html).not.toContain("aria-expanded");
+    expect(html).toContain('aria-checked="true"');
   });
 
   it("uses Chinese display names and localized type labels with English fallback", async () => {
@@ -182,8 +181,8 @@ describe("publication card", () => {
     expect(html).toContain("注能");
     expect(html).toContain("进阶");
     expect(html).toContain("本站收录条目");
-    expect(html).toContain("清单尚不完整");
-    expect(html).toContain("另有 1 个职业");
+    expect(html).not.toContain("清单尚不完整");
+    expect(html).toContain("部分已确认职业");
     expect(await render(known, "zh", { withEnglish: true })).toContain(
       "首个职业 - First",
     );
@@ -209,6 +208,6 @@ describe("publication card", () => {
         },
       }),
     ).not.toContain(image);
-    expect(await render(known)).toContain("app-publication-cover");
+    expect(await render(known)).not.toContain("<img");
   });
 });

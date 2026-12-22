@@ -267,8 +267,9 @@ Current behavior:
   rendered as zero
 - counts include spells, maneuvers, infusions and other canonical site records,
   counted once per record rather than by translated variant or spell-list row
-- long class lists preview three identities and expand independently of scope
-  selection; accepted cover metadata has a normal missing/failed-image fallback
+- equal-sized cards show a site entry count and a compact preview when class
+  sources are confirmed. Details open independently of selection and leave
+  the grid in place. The footer omits missing or failed covers
 - the optional class source switch defaults to off and resets with publication
   defaults. Browse, Search and prepared recommendations start with the existing
   `/api/classes` spell availability and prestige scope. Any supported source

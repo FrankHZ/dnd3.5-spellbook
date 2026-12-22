@@ -341,18 +341,18 @@ catalog page: compact controls first, then grouped publication families with
 compact rulebook cards. Grouping should reflect API-provided publication
 metadata rather than visual parsing of abbreviations or edition names.
 
-Use a responsive grid with up to three columns. Keep the reader-facing title
-prominent. Use the curated display abbreviation when available, falling back
-to the source abbreviation. Show short abbreviations in the cover slot
-when the image is missing or unavailable. Otherwise place the abbreviation
-below the title unless it repeats the title. Keep
-dates and source links secondary. Omit source kind and review status.
+Use equal-sized cards across all categories and families at each viewport
+width. Keep empty columns when a group or search has fewer books. Give the
+title a consistent position and allow room for wrapping. Show the curated
+abbreviation (or the source abbreviation), date and selection above it.
+Omit unavailable covers, raw edition labels and review metadata.
 
-Show the canonical site entry count separately from the partial confirmed
-class list. Missing class sources do not mean zero. Preview three class
-identities and expand the rest with an independent button. The header and
-checkbox select the book. Expanding classes or opening a source leaves
-selection unchanged.
+Explain site counts and partial class coverage once above the catalog.
+Keep counts and source actions in the footer. Only books with confirmed
+class sources have a class button. Preview the first class and remaining
+count, or use the confirmed count on narrow cards. Open details in a
+popover so rows stay aligned. The card and checkbox select the book.
+Opening a source or the class list leaves selection unchanged.
 
 Sorting controls may reorder cards within a publication family by date or display
 abbreviation, but should not change the category/family hierarchy. Treat missing
