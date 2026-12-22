@@ -341,17 +341,17 @@ catalog page: compact controls first, then grouped publication families with
 compact rulebook cards. Grouping should reflect API-provided publication
 metadata rather than visual parsing of abbreviations or edition names.
 
-Each card should keep the reader-facing title as the primary scan target. Put the
-curated display abbreviation above the title in a quiet source label, and fall
-back to the source abbreviation only when needed. It should not overpower
-family or category headings. Publication dates and source links can be supporting text;
-source kind and review status are data-workflow metadata and should not compete
-with the reader-facing scope choice. Avoid a stack of metadata badges in these
-cards. Use accepted cover metadata only, with a normal book placeholder when
-missing or unavailable. Keep the site canonical entry count separate from the
-partial confirmed class-source list; missing class sources do not mean zero.
-Preview three class identities and expand the rest with an independent button.
-Titles/checkboxes select scope; expand and source-link actions do not select it.
+Use a responsive grid with up to three columns. Keep the reader-facing title
+prominent. Use the curated display abbreviation when available, falling back
+to the source abbreviation. Show it above the title alongside an accepted
+cover, or in the cover slot when the image is missing or unavailable. Keep
+dates and source links secondary. Omit source kind and review status.
+
+Show the canonical site entry count separately from the partial confirmed
+class list. Missing class sources do not mean zero. Preview three class
+identities and expand the rest with an independent button. The header and
+checkbox select the book. Expanding classes or opening a source leaves
+selection unchanged.
 
 Sorting controls may reorder cards within a publication family by date or display
 abbreviation, but should not change the category/family hierarchy. Treat missing

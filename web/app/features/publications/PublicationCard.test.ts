@@ -130,6 +130,14 @@ describe("publication card", () => {
     );
   });
 
+  it("keeps counts when an older response omits class evidence", async () => {
+    const legacy = { ...known };
+    Reflect.deleteProperty(legacy, "classSources");
+    const html = await render(legacy);
+    expect(html).toContain("1,001");
+    expect(html).toContain("Class sources not yet confirmed");
+  });
+
   it("distinguishes a true zero site spell count from unknown or excluded-only class sources", async () => {
     for (const coverage of ["unknown", "bounded-candidates"] as const) {
       const html = await render({

@@ -195,7 +195,7 @@ function PublicationFamilyCard({
       </div>
 
       <div className="p-3 sm:p-4">
-        <FieldGroup className="grid items-start gap-3 sm:grid-cols-2">
+        <FieldGroup className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3">
           {family.rulebooks.map((rulebook) => (
             <PublicationRulebookCard
               key={rulebook.id}
@@ -267,7 +267,7 @@ function PublicationCategorySection({
         </div>
       ) : (
         <div className="p-3 sm:p-4">
-          <FieldGroup className="grid items-start gap-3 sm:grid-cols-2">
+          <FieldGroup className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3">
             {group.rulebooks.map((rulebook) => (
               <PublicationRulebookCard
                 key={rulebook.id}
@@ -355,7 +355,7 @@ export default function PublicationScopePage() {
   const { isLoading, isError } = getPublicationQueryState(boot);
 
   return (
-    <div className="page-single">
+    <div className="page-side">
       <PageHeader
         title={t("page.title")}
         description={t("page.description")}

@@ -1,5 +1,5 @@
 import type { PublicationStats, Rulebook } from "@dnd/contracts";
-import { BookOpen, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
@@ -39,58 +39,57 @@ export function PublicationCard({
     rulebook.publicationReviewStatus === "accepted"
       ? rulebook.publicationImage
       : undefined;
-  const classes = stats?.classSources.supported ?? [];
+  const showCover = cover && failedCover !== cover;
+  const abbr = getPublicationAbbr(rulebook);
+  const classes =
+    stats?.classSources?.coverage === "bounded-candidates"
+      ? stats.classSources.supported
+      : [];
   const preview = expanded ? classes : classes.slice(0, 3);
 
   return (
     <article
       className={cn(
-        "app-publication-card min-w-0 rounded-md border bg-card p-4",
+        "app-publication-card min-w-0 rounded-md border bg-card p-3",
         selected && "app-publication-card-selected",
       )}
     >
-      <div className="flex items-start gap-3">
-        <div
-          className="app-publication-cover flex h-20 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm border text-muted-foreground"
-          aria-hidden="true"
-        >
-          {cover && failedCover !== cover ? (
+      <div className="relative flex items-start gap-3">
+        <div className="app-publication-cover flex min-h-16 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm border text-muted-foreground">
+          {showCover ? (
             <img
               src={cover}
               alt=""
               loading="lazy"
-              className="h-full w-full object-contain"
+              className="h-16 w-full object-contain"
               onError={() => setFailedCover(cover)}
             />
           ) : (
-            <BookOpen className="size-6" />
+            <span className="px-1 text-center font-mono text-sm font-semibold text-[var(--app-binding-strong)] [overflow-wrap:anywhere]">
+              {abbr}
+            </span>
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <span className="app-section-kicker break-words font-mono">
-            {getPublicationAbbr(rulebook)}
-          </span>
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {showCover ? (
+              <span className="break-words font-mono text-sm font-semibold text-[var(--app-binding-strong)]">
+                {abbr}
+              </span>
+            ) : null}
+            {year ? <time dateTime={year}>{year}</time> : null}
+          </div>
           <h3 className="mt-1 text-[0.9375rem] font-semibold leading-5">
-            <label htmlFor={checkboxId} className="cursor-pointer break-words">
+            <label
+              htmlFor={checkboxId}
+              className="cursor-pointer break-words after:absolute after:inset-0"
+            >
               {displayName}
             </label>
           </h3>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            {year ? <time dateTime={year}>{year}</time> : null}
-            <span>{rulebook.edition.name}</span>
-            {rulebook.publicationUrl ? (
-              <a
-                href={rulebook.publicationUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t("card.source", { name: displayName })}
-                className="inline-flex min-h-6 items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <ExternalLink className="size-3" aria-hidden="true" />
-                {t("actions.source")}
-              </a>
-            ) : null}
-          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {rulebook.edition.name}
+          </p>
         </div>
         <Checkbox
           id={checkboxId}
@@ -99,12 +98,12 @@ export function PublicationCard({
           onCheckedChange={(value) =>
             onCheckedChange(rulebook.id, value === true)
           }
-          className="mt-1 shrink-0"
+          className="relative mt-1 shrink-0"
         />
       </div>
 
-      <div className="mt-3 border-t pt-3">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+      <div className="mt-2 border-t pt-1.5">
+        <div className="flex min-h-6 flex-wrap items-center gap-x-2 text-sm">
           <span className="font-semibold tabular-nums">
             {stats
               ? stats.siteSpellCount.toLocaleString(
@@ -115,7 +114,19 @@ export function PublicationCard({
           <span className="text-muted-foreground">
             {t("card.site-entries", { count: stats?.siteSpellCount ?? 0 })}
           </span>
-        </p>
+          {rulebook.publicationUrl ? (
+            <a
+              href={rulebook.publicationUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t("card.source", { name: displayName })}
+              className="ml-auto inline-flex min-h-6 text-xs text-muted-foreground items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ExternalLink className="size-3" aria-hidden="true" />
+              {t("actions.source")}
+            </a>
+          ) : null}
+        </div>
         {statsPending && !stats ? (
           <p className="mt-2 text-xs text-muted-foreground">
             {t("card.loading")}
@@ -125,15 +136,15 @@ export function PublicationCard({
             {t("card.unavailable")}
           </p>
         ) : classes.length ? (
-          <div className="mt-3">
+          <div className="mt-1.5">
             <p className="text-xs text-muted-foreground">
               {t("card.confirmed-partial")}
             </p>
-            <ul id={listId} className="mt-1.5 flex flex-wrap gap-1.5">
+            <ul id={listId} className="mt-1 flex flex-wrap items-center gap-1">
               {preview.map((source) => (
                 <li
                   key={source.variantId}
-                  className="max-w-full rounded-sm border px-2 py-1 text-xs leading-4"
+                  className="max-w-full rounded-sm bg-muted px-1.5 py-1 text-xs leading-4"
                 >
                   <span className="break-words">
                     {classNamesWithEnglish
@@ -141,49 +152,51 @@ export function PublicationCard({
                       : getDisplayName(source, lang)}
                   </span>
                   {source.prestige ? (
-                    <span className="ml-1.5 text-muted-foreground">
+                    <span className="ml-1 text-muted-foreground">
                       {t("card.prestige")}
                     </span>
                   ) : null}
                   {source.listKind === "maneuvers" ? (
-                    <span className="ml-1.5 text-muted-foreground">
+                    <span className="ml-1 text-muted-foreground">
                       {t("card.maneuvers")}
                     </span>
                   ) : source.listKind === "infusions" ? (
-                    <span className="ml-1.5 text-muted-foreground">
+                    <span className="ml-1 text-muted-foreground">
                       {t("card.infusions")}
                     </span>
                   ) : null}
                 </li>
               ))}
+              {classes.length > 3 ? (
+                <li>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-1 text-xs text-[var(--app-binding-strong)]"
+                    aria-expanded={expanded}
+                    aria-controls={listId}
+                    aria-label={t(
+                      expanded ? "card.collapse-label" : "card.expand-label",
+                      { name: displayName },
+                    )}
+                    onClick={() => setExpanded((value) => !value)}
+                  >
+                    {expanded ? (
+                      <ChevronUp className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="size-3.5" aria-hidden="true" />
+                    )}
+                    {expanded
+                      ? t("card.collapse")
+                      : t("card.more", { count: classes.length - 3 })}
+                  </Button>
+                </li>
+              ) : null}
             </ul>
-            {classes.length > 3 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="mt-1 -ml-2 h-auto min-h-8 text-xs"
-                aria-expanded={expanded}
-                aria-controls={listId}
-                aria-label={t(
-                  expanded ? "card.collapse-label" : "card.expand-label",
-                  { name: displayName },
-                )}
-                onClick={() => setExpanded((value) => !value)}
-              >
-                {expanded ? (
-                  <ChevronUp className="size-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="size-3.5" aria-hidden="true" />
-                )}
-                {expanded
-                  ? t("card.collapse")
-                  : t("card.more", { count: classes.length - 3 })}
-              </Button>
-            ) : null}
           </div>
         ) : (
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="mt-1.5 text-xs text-muted-foreground">
             {t("card.unknown-classes")}
           </p>
         )}
