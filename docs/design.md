@@ -343,8 +343,9 @@ metadata rather than visual parsing of abbreviations or edition names.
 
 Use a responsive grid with up to three columns. Keep the reader-facing title
 prominent. Use the curated display abbreviation when available, falling back
-to the source abbreviation. Show it above the title alongside an accepted
-cover, or in the cover slot when the image is missing or unavailable. Keep
+to the source abbreviation. Show short abbreviations in the cover slot
+when the image is missing or unavailable. Otherwise place the abbreviation
+below the title unless it repeats the title. Keep
 dates and source links secondary. Omit source kind and review status.
 
 Show the canonical site entry count separately from the partial confirmed

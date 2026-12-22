@@ -1,5 +1,5 @@
 import type { PublicationStats, Rulebook } from "@dnd/contracts";
-import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
@@ -41,6 +41,7 @@ export function PublicationCard({
       : undefined;
   const showCover = cover && failedCover !== cover;
   const abbr = getPublicationAbbr(rulebook);
+  const compactAbbr = abbr.length <= 6;
   const classes =
     stats?.classSources?.coverage === "bounded-candidates"
       ? stats.classSources.supported
@@ -54,32 +55,26 @@ export function PublicationCard({
         selected && "app-publication-card-selected",
       )}
     >
-      <div className="relative flex items-start gap-3">
-        <div className="app-publication-cover flex min-h-16 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm border text-muted-foreground">
+      <div className="relative flex items-center gap-3">
+        <div className="app-publication-cover flex min-h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-sm border text-muted-foreground">
           {showCover ? (
             <img
               src={cover}
               alt=""
               loading="lazy"
-              className="h-16 w-full object-contain"
+              className="h-14 w-full object-contain"
               onError={() => setFailedCover(cover)}
             />
-          ) : (
-            <span className="px-1 text-center font-mono text-sm font-semibold text-[var(--app-binding-strong)] [overflow-wrap:anywhere]">
+          ) : compactAbbr ? (
+            <span className="px-1 text-center font-mono text-xs font-semibold text-[var(--app-binding-strong)] [overflow-wrap:anywhere]">
               {abbr}
             </span>
+          ) : (
+            <BookOpen className="size-5" aria-hidden="true" />
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            {showCover ? (
-              <span className="break-words font-mono text-sm font-semibold text-[var(--app-binding-strong)]">
-                {abbr}
-              </span>
-            ) : null}
-            {year ? <time dateTime={year}>{year}</time> : null}
-          </div>
-          <h3 className="mt-1 text-[0.9375rem] font-semibold leading-5">
+          <h3 className="text-base font-semibold leading-5">
             <label
               htmlFor={checkboxId}
               className="cursor-pointer break-words after:absolute after:inset-0"
@@ -87,9 +82,15 @@ export function PublicationCard({
               {displayName}
             </label>
           </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {rulebook.edition.name}
-          </p>
+          <div className="mt-1 flex flex-wrap empty:hidden items-center gap-x-2 text-xs text-muted-foreground">
+            {(showCover || !compactAbbr) &&
+            abbr.toLowerCase() !== displayName.toLowerCase() ? (
+              <span className="break-words font-mono text-sm font-semibold text-[var(--app-binding-strong)]">
+                {abbr}
+              </span>
+            ) : null}
+            {year ? <time dateTime={year}>{year}</time> : null}
+          </div>
         </div>
         <Checkbox
           id={checkboxId}
@@ -98,7 +99,7 @@ export function PublicationCard({
           onCheckedChange={(value) =>
             onCheckedChange(rulebook.id, value === true)
           }
-          className="relative mt-1 shrink-0"
+          className="relative shrink-0"
         />
       </div>
 

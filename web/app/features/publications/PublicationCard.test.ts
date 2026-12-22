@@ -110,6 +110,12 @@ async function render(
 }
 
 describe("publication card", () => {
+  it("omits raw edition labels in both languages", async () => {
+    for (const lang of ["en", "zh"] as const) {
+      expect(await render(known, lang)).not.toContain(book.edition.name);
+    }
+  });
+
   it("shows canonical site counts and a bounded preview, without provenance or completeness claims", async () => {
     const html = await render(known);
     expect(html).toContain("1,001");
