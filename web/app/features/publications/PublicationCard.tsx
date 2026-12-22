@@ -1,14 +1,14 @@
 import type { PublicationStats, Rulebook } from "@dnd/contracts";
-import { ChevronDown, ExternalLink, ScrollText, Users } from "lucide-react";
-import { useState } from "react";
+import { ExternalLink, ScrollText, Users } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "~/components/ui/popover";
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { getDisplayName, getDisplayNameWithEn } from "~/i18n/display/name";
 import { cn } from "~/lib/utils";
 import { getPublicationAbbr } from "./publication-groups";
@@ -114,65 +114,36 @@ export function PublicationCard({
           <span className="sr-only">{entries}</span>
         </span>
         {classes.length ? (
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="relative min-w-0 shrink gap-0.5 text-[var(--app-binding-strong)] has-[>svg]:px-0.5"
-                aria-label={t("card.expand-label", { name: displayName })}
-              >
-                <span className="inline-flex items-center gap-1 @min-[13rem]:hidden">
-                  <Users className="size-3.5" aria-hidden="true" />
-                  {classes.length}
-                </span>
-                <span className="hidden min-w-0 gap-1 @min-[13rem]:flex">
-                  <span className="truncate">
-                    {displayClass(classes[0], lang)}
-                  </span>
-                  {classes.length > 1 ? (
-                    <span>+{classes.length - 1}</span>
+          <ClassCount name={displayName} count={classes.length}>
+            <p className="text-sm font-semibold">{displayName}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("card.partial")}
+            </p>
+            <ul className="mt-2 flex flex-wrap gap-1">
+              {classes.map((source) => (
+                <li
+                  key={source.variantId}
+                  className="max-w-full break-words rounded-sm bg-muted px-1.5 py-1 text-xs"
+                >
+                  {displayClass(source, lang)}
+                  {source.prestige ? (
+                    <span className="ml-1 text-muted-foreground">
+                      {t("card.prestige")}
+                    </span>
                   ) : null}
-                </span>
-                <ChevronDown className="size-3.5" aria-hidden="true" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              collisionPadding={12}
-              aria-label={t("card.classes", { name: displayName })}
-              className="max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-3"
-            >
-              <p className="text-sm font-semibold">{displayName}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t("card.partial")}
-              </p>
-              <ul className="mt-2 flex flex-wrap gap-1">
-                {classes.map((source) => (
-                  <li
-                    key={source.variantId}
-                    className="max-w-full break-words rounded-sm bg-muted px-1.5 py-1 text-xs"
-                  >
-                    {displayClass(source, lang)}
-                    {source.prestige ? (
-                      <span className="ml-1 text-muted-foreground">
-                        {t("card.prestige")}
-                      </span>
-                    ) : null}
-                    {source.listKind === "maneuvers" ? (
-                      <span className="ml-1 text-muted-foreground">
-                        {t("card.maneuvers")}
-                      </span>
-                    ) : source.listKind === "infusions" ? (
-                      <span className="ml-1 text-muted-foreground">
-                        {t("card.infusions")}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </PopoverContent>
-          </Popover>
+                  {source.listKind === "maneuvers" ? (
+                    <span className="ml-1 text-muted-foreground">
+                      {t("card.maneuvers")}
+                    </span>
+                  ) : source.listKind === "infusions" ? (
+                    <span className="ml-1 text-muted-foreground">
+                      {t("card.infusions")}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </ClassCount>
         ) : null}
         {rulebook.publicationUrl ? (
           <a
@@ -188,5 +159,73 @@ export function PublicationCard({
         ) : null}
       </div>
     </article>
+  );
+}
+
+function ClassCount({
+  name,
+  count,
+  children,
+}: {
+  name: string;
+  count: number;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation("publications");
+  const [open, setOpen] = useState(false);
+  const activated = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  return (
+    <Tooltip
+      open={open}
+      delayDuration={150}
+      onOpenChange={(value) => {
+        setOpen(value);
+        if (!value) activated.current = false;
+      }}
+    >
+      <TooltipTrigger
+        asChild
+        onPointerDown={(event) => {
+          // Keep the preview open through the click that activates it.
+          if (open) event.preventDefault();
+        }}
+        onClick={(event) => {
+          event.preventDefault();
+          activated.current = !activated.current;
+          setOpen(activated.current);
+        }}
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="relative gap-1 tabular-nums text-[var(--app-binding-strong)] has-[>svg]:px-1"
+          aria-label={t("card.expand-label", { name, count })}
+          ref={trigger}
+          aria-expanded={open}
+        >
+          <Users className="size-3.5" aria-hidden="true" />
+          <span>{count}</span>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent
+        collisionPadding={12}
+        side="bottom"
+        sideOffset={4}
+        onPointerDownOutside={(event) => {
+          if (
+            event.target instanceof Node &&
+            trigger.current?.contains(event.target)
+          ) {
+            event.preventDefault();
+          }
+        }}
+        className="w-72 max-h-[var(--radix-tooltip-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto border bg-popover text-popover-foreground p-3 shadow-md [&_svg]:hidden!"
+      >
+        {children}
+      </TooltipContent>
+    </Tooltip>
   );
 }

@@ -349,9 +349,9 @@ Omit unavailable covers, raw edition labels and review metadata.
 
 Explain site counts and partial class coverage once above the catalog.
 Keep counts and source actions in the footer. Only books with confirmed
-class sources have a class button. Preview the first class and remaining
-count, or use the confirmed count on narrow cards. Open details in a
-popover so rows stay aligned. The card and checkbox select the book.
+class sources have a class button. Show the class icon and confirmed count
+at every width. Hover, keyboard focus or a tap reveals names and list types
+in a floating panel so rows stay aligned. The card and checkbox select the book.
 Opening a source or the class list leaves selection unchanged.
 
 Sorting controls may reorder cards within a publication family by date or display

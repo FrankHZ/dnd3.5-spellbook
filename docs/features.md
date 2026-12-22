@@ -267,9 +267,9 @@ Current behavior:
   rendered as zero
 - counts include spells, maneuvers, infusions and other canonical site records,
   counted once per record rather than by translated variant or spell-list row
-- equal-sized cards show a site entry count and a compact preview when class
-  sources are confirmed. Details open independently of selection and leave
-  the grid in place. The footer omits missing or failed covers
+- equal-sized cards show a site entry count and, when available, a confirmed
+  class count. Hover, focus or tap the class count to see details without
+  changing selection or grid layout. The footer omits missing or failed covers
 - the optional class source switch defaults to off and resets with publication
   defaults. Browse, Search and prepared recommendations start with the existing
   `/api/classes` spell availability and prestige scope. Any supported source

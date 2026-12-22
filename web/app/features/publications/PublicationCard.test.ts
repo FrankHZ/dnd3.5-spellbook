@@ -6,12 +6,13 @@ import type { PublicationStats, Rulebook } from "@dnd/contracts";
 import { describe, expect, it, vi } from "vitest";
 import en from "../../../public/locales/en/publications.json";
 import zh from "../../../public/locales/zh/publications.json";
+import { TooltipProvider } from "~/components/ui/tooltip";
 import { PublicationCard } from "./PublicationCard";
 
 // Static rendering omits portals. Keep the real trigger and inspect the panel separately.
-vi.mock("~/components/ui/popover", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("~/components/ui/popover")>()),
-  PopoverContent: ({ children }: { children: ReactNode }) =>
+vi.mock("~/components/ui/tooltip", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/components/ui/tooltip")>()),
+  TooltipContent: ({ children }: { children: ReactNode }) =>
     createElement("aside", null, children),
 }));
 
@@ -99,15 +100,19 @@ async function render(
     createElement(
       I18nextProvider,
       { i18n },
-      createElement(PublicationCard, {
-        rulebook: options.book ?? book,
-        displayName: lang === "zh" ? "玩家手册" : "Player's Handbook",
-        lang,
-        classNamesWithEnglish: options.withEnglish ?? false,
-        selected: true,
-        stats,
-        onCheckedChange: () => {},
-      }),
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(PublicationCard, {
+          rulebook: options.book ?? book,
+          displayName: lang === "zh" ? "玩家手册" : "Player's Handbook",
+          lang,
+          classNamesWithEnglish: options.withEnglish ?? false,
+          selected: true,
+          stats,
+          onCheckedChange: () => {},
+        }),
+      ),
     ),
   );
 }
@@ -119,13 +124,16 @@ describe("publication card", () => {
     }
   });
 
-  it("shows canonical site counts and a bounded preview, without provenance or completeness claims", async () => {
+  it("shows counts on the card and keeps class names and types in the floating panel", async () => {
     const html = await render(known);
     expect(html).toContain("1,001");
     expect(html).toContain("entries on this site");
     const [preview, panel] = html.split("<aside>");
-    expect(preview).toContain("First");
-    expect(preview).toContain("+3");
+    expect(preview).toContain(">4</span>");
+    expect(preview).toContain("4 confirmed classes");
+    expect(preview).not.toContain("First");
+    expect(preview).not.toContain("Maneuvers");
+    expect(panel).toContain("First");
     expect(preview).not.toContain("Fourth hidden class");
     expect(preview).not.toContain("Confirmed classes");
     expect(preview).toContain('aria-expanded="false"');
@@ -140,6 +148,20 @@ describe("publication card", () => {
     expect(await render({ ...known, siteSpellCount: 1 })).toContain(
       "entry on this site",
     );
+  });
+
+  it("labels a single confirmed class without showing its name on the card", async () => {
+    const html = await render({
+      ...known,
+      classSources: {
+        ...known.classSources,
+        supported: known.classSources.supported.slice(0, 1),
+      },
+    });
+    const [card, panel] = html.split("<aside>");
+    expect(card).toContain("View 1 confirmed class for");
+    expect(card).not.toContain("First");
+    expect(panel).toContain("First");
   });
 
   it("keeps counts when an older response omits class evidence", async () => {
@@ -175,6 +197,8 @@ describe("publication card", () => {
 
   it("uses Chinese display names and localized type labels with English fallback", async () => {
     const html = await render(known, "zh");
+    expect(html.split("<aside>")[0]).not.toContain("首个职业");
+    expect(html).toContain("已确认 4 个职业");
     expect(html).toContain("首个职业");
     expect(html).toContain("Martial");
     expect(html).toContain("武技");
