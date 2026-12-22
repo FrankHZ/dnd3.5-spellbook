@@ -21,19 +21,22 @@ rules and technical contracts here, with live decisions in the issue.
 
 ## Model And Reasoning Selection
 
-Before dispatch, assess ambiguity, cross-module coupling, consequence of errors,
-and the available checks. Choose the lightest capable model; do not default all
-tasks to Astra/high or copy the coordinator's settings without assessment.
-An explicit user choice takes precedence. Starting points, not fixed role pins:
+An explicit user choice takes precedence. Otherwise apply these defaults
+independently of [task sizing](docs/feature-workflow.md#task-size-and-slices):
 
-- Luna with low/medium effort: mechanical edits, bounded lookup, or extraction
-  with clear criteria and inexpensive verification.
-- Sol with medium effort: ordinary implementation, focused fixes, and review
-  with established contracts and meaningful tests.
-- Astra with medium/high effort: ambiguous architecture, difficult cross-module
-  diagnosis, or source/authority conflicts requiring substantial judgment.
+- Use GPT-6.3 Astra with medium effort for medium-sized features and ordinary
+  UI adjustments, including small UI fixes.
+- Use Sol with medium effort for simple non-UI work such as mechanical edits,
+  bounded lookups, extraction and small fixes.
+- For complex work, weigh ambiguity, cross-module coupling, consequences of
+  errors and available checks. Consider Astra with medium or high effort for
+  difficult diagnosis, architectural decisions or source authority conflicts.
 
-Select reasoning effort separately from model capability. Use high/xhigh or
+Exclude Luna from dispatch and fallback. Reassess after GPT-6.3
+Luna is released. Release alone does not enable it.
+
+Assess each task before inheriting coordinator settings. Select reasoning effort
+separately from model capability. Use high/xhigh or
 above for a concrete reasoning need, not merely a task label or large file count.
 Raise effort or model capability when investigation or failed acceptance shows
 a reasoning limitation; a tool outage, environment failure, or missing input
