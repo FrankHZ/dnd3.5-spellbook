@@ -3,14 +3,11 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { Badge } from "~/components/ui/badge";
 import { cn } from "~/lib/utils";
 
-type SpellMetaBadgeKind = "source" | "taxonomy" | "descriptor" | "scope";
+type SpellMetaBadgeKind = "source";
 type SpellMetaBadgeSize = "compact" | "regular";
 
 const kindClasses: Record<SpellMetaBadgeKind, string> = {
   source: "app-source-badge",
-  taxonomy: "border-transparent bg-muted/55 text-foreground/80",
-  descriptor: "border-border/70 bg-background/80 text-muted-foreground",
-  scope: "border-border bg-background/70 text-muted-foreground",
 };
 
 const sizeClasses: Record<SpellMetaBadgeSize, string> = {
@@ -20,13 +17,13 @@ const sizeClasses: Record<SpellMetaBadgeSize, string> = {
 
 export function SpellMetaBadge({
   children,
-  kind,
+  kind = "source",
   size = "compact",
   className,
   ...props
 }: {
   children: ReactNode;
-  kind: SpellMetaBadgeKind;
+  kind?: SpellMetaBadgeKind;
   size?: SpellMetaBadgeSize;
   className?: string;
 } & ComponentPropsWithoutRef<"span">) {

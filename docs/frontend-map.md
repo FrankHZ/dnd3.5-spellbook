@@ -35,9 +35,10 @@ Shared filter components:
 - mechanics filters: `web/app/features/spells/MechanicsFilterSelector.tsx`
 - collapsible filter sidebar card:
   `web/app/features/spells/FilterSidebarCard.tsx`
-- spell metadata badges:
+- spell metadata & taxonomy display:
   `web/app/features/spells/SpellMetaBadge.tsx`,
-  `web/app/features/spells/SpellComponentBadge.tsx`
+  `web/app/features/spells/SpellComponentBadge.tsx`,
+  `web/app/features/spells/SpellTaxonomyLine.tsx`
 - URL/filter helpers: `web/app/features/spells/taxonomy-filter-state.ts`
 
 ### Spell Detail

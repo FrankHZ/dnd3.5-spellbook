@@ -1,15 +1,31 @@
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
 
-import { buildSpellFilterScopeSummaryItems } from "./SpellFilterScopeSummary";
+import {
+  SpellFilterScopeSummary,
+  buildSpellFilterScopeSummaryItems,
+} from "./SpellFilterScopeSummary";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string) => en[key as keyof typeof en] ?? key,
+  }),
+}));
 
 const en = {
   "labels.classes": "Classes",
   "labels.components": "Components",
   "labels.domains": "Domains",
+  "labels.filters": "Showing",
   "labels.level": "Level",
   "labels.mechanics": "Mechanics",
   "labels.rulebooks": "Rulebooks",
   "labels.taxonomy": "Taxonomy",
+  "rulebooks.publications-link": "Publications",
+  "rulebooks.settings-prefix": " (",
+  "rulebooks.settings-suffix": ")",
 };
 
 function t(key: string, options?: { count?: number; ns: "spell-scope" }) {
@@ -99,5 +115,30 @@ describe("buildSpellFilterScopeSummaryItems", () => {
       ["level", "3"],
       ["rulebooks", "2"],
     ]);
+  });
+
+  it("renders scope items as a wrapping typographic strip without nested badges or truncation", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        {},
+        createElement(SpellFilterScopeSummary, {
+          classCount: 3,
+          classLabels: ["Runescarred Berserker", "Telflammar Shadowlord"],
+          domainCount: 0,
+          level: 3,
+          rulebookCount: 2,
+          nullLevelMode: "required",
+        }),
+      ),
+    );
+
+    expect(html).not.toContain('data-slot="badge"');
+    expect(html).not.toContain("truncate");
+    expect(html).toContain("[overflow-wrap:anywhere]");
+    expect(html).toContain("Runescarred Berserker, Telflammar Shadowlord +1");
+    expect(html).toContain("Publications");
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("\u2060·");
   });
 });

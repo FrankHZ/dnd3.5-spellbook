@@ -23,6 +23,7 @@ import { useMetaNames } from "~/i18n/hooks/useMetaNames";
 import { useRulebookDisplay } from "~/i18n/hooks/useRulebookDisplay";
 import { useTranslation } from "react-i18next";
 import { SpellMetaBadge } from "./SpellMetaBadge";
+import { SpellTaxonomyLine } from "./SpellTaxonomyLine";
 
 function SpellDetailSkeleton() {
   return (
@@ -97,11 +98,13 @@ function SpellOverviewSection({
   sourceText,
   schoolText,
   descriptors,
+  lang,
 }: {
   report: React.ReactNode;
   sourceText: string;
   schoolText: string;
-  descriptors: Array<{ key: string; label: string }>;
+  descriptors: string[];
+  lang: "en" | "zh";
 }) {
   const { t } = useTranslation("spell-detail");
 
@@ -111,18 +114,16 @@ function SpellOverviewSection({
         <div className="app-section-kicker">{t("sections.overview")}</div>
         {report}
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <SpellMetaBadge kind="source" size="regular">
           {sourceText}
         </SpellMetaBadge>
-        <SpellMetaBadge kind="taxonomy" size="regular">
-          {schoolText}
-        </SpellMetaBadge>
-        {descriptors.map((descriptor) => (
-          <SpellMetaBadge key={descriptor.key} kind="descriptor" size="regular">
-            {descriptor.label}
-          </SpellMetaBadge>
-        ))}
+        <SpellTaxonomyLine
+          schoolText={schoolText}
+          descriptors={descriptors}
+          lang={lang}
+          className="text-sm leading-5"
+        />
       </div>
     </section>
   );
@@ -196,10 +197,9 @@ export default function SpellDetailPage() {
   const schoolText =
     (metaName("schools", spell.school) ?? "—") +
     (spell.subSchool ? ` (${metaName("subschools", spell.subSchool)})` : "");
-  const descriptorItems = (spell.descriptors ?? []).map((d) => ({
-    key: String(d.id ?? d.slug ?? d.name),
-    label: metaName("descriptors", d),
-  }));
+  const descriptorLabels = (spell.descriptors ?? []).map((d) =>
+    metaName("descriptors", d),
+  );
   const shortDescription = getSpellShortDescription(spell, lang);
   const source = rulebookDisplay(spell.rulebook);
   const sourceText = spell.page
@@ -240,7 +240,8 @@ export default function SpellDetailPage() {
                 }
                 sourceText={sourceText}
                 schoolText={schoolText}
-                descriptors={descriptorItems}
+                descriptors={descriptorLabels}
+                lang={lang}
               />
               <Separator />
               <LevelsSection spell={spell} />

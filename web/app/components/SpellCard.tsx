@@ -10,6 +10,7 @@ import { cn } from "~/lib/utils";
 import { getSpecialComponentMarkers } from "~/features/spells/spell-component-markers";
 import { SpellComponentBadge } from "~/features/spells/SpellComponentBadge";
 import { SpellMetaBadge } from "~/features/spells/SpellMetaBadge";
+import { SpellTaxonomyLine } from "~/features/spells/SpellTaxonomyLine";
 import type {
   SpellCardDetailMode,
   SpellListDensity,
@@ -51,6 +52,9 @@ export function SpellCard({
   const schoolText =
     (facetName("schools", spell.school) || "—") +
     (spell.subSchool ? ` (${facetName("subschools", spell.subSchool)})` : "");
+  const descriptorLabels = (spell.descriptors ?? []).map((d) =>
+    facetName("descriptors", d),
+  );
   const classLevelsText = spell.classLevels
     .map(
       (mcl) =>
@@ -132,17 +136,13 @@ export function SpellCard({
 
           {showFullDetails && (
             <div className="app-spell-card-details mt-2.5 grid gap-3 border-l pl-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-              <div className="min-w-0 space-y-1.5 text-xs leading-5 text-muted-foreground">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <SpellMetaBadge kind="taxonomy">{schoolText}</SpellMetaBadge>
-                  {spell.descriptors?.map((d) => (
-                    <SpellMetaBadge
-                      key={d.id ?? d.key ?? d.slug}
-                      kind="descriptor"
-                    >
-                      {facetName("descriptors", d)}
-                    </SpellMetaBadge>
-                  ))}
+              <div className="min-w-0 space-y-1 text-xs leading-5 text-muted-foreground">
+                <div>
+                  <SpellTaxonomyLine
+                    schoolText={schoolText}
+                    descriptors={descriptorLabels}
+                    lang={lang}
+                  />
                 </div>
 
                 {classLevelsText && (

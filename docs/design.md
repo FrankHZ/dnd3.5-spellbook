@@ -143,11 +143,12 @@ the workflow. Keep these actions in the shared action rail: it may wrap beside
 the title on wider screens and should take the available row on narrow screens
 without forcing labels to clip.
 
-For spell metadata badges, keep the vocabulary small and semantic. Use
-`SpellMetaBadge` for source labels, taxonomy labels such as school/subschool,
-descriptors, and active filter-scope chips. Use `SpellComponentBadge` only for
-spell components. This keeps Browse/Search cards, scope summaries, and Spell
-Detail from inventing separate badge treatments for the same metadata roles.
+For spell metadata badges, keep the vocabulary strictly bounded to two semantic
+roles: `SpellMetaBadge` for quiet source labels (`PH`, `PH · p. 286`) and
+`SpellComponentBadge` for spell components (`M`, `AF`, `DF`, `XP`, and full
+component labels in Spell Detail). Render passive metadata such as active
+filter-scope summaries and school/subschool/descriptor lines (`SpellTaxonomyLine`)
+as crisp rulebook typography rather than wrapping every field in a bordered chip.
 
 For Browse/Search filter sidebars, use the shared collapsible card wrapper. The
 sidebar stays open by default on desktop and can collapse to a narrow rail that
@@ -240,8 +241,9 @@ Current defaults:
   and reading boundaries so controls and content belong to one palette.
 - Primary actions use existing button variants rather than custom one-off
   colors.
-- Source badges may use a quiet tint of the binding accent, while component and
-  taxonomy badges keep their separate semantic treatments.
+- Source badges use a quiet tint of the binding accent, while component badges
+  keep a single neutral monochrome treatment; taxonomy and scope summaries use
+  plain reference-book typography without extra badge frames.
 - Icons should come from `lucide-react` when an icon is helpful.
 
 Prefer modern reference-book polish over decorative theming:
@@ -326,9 +328,9 @@ references.
 
 Keep the desktop header near the rule text and the mobile header above the
 stacked content. The header should focus on the spell name, short description,
-and local spell actions. Source, school/subschool, and descriptor badges belong
-in the sidebar overview with the other spell metadata instead of competing with
-the title.
+and local spell actions. Source badge and school/subschool/descriptor taxonomy
+line belong in the sidebar overview with the other spell metadata instead of
+competing with the title.
 
 Loading placeholders should use the same responsive grid and reading order as
 the resolved detail page. Within the metadata card, use separators and flat

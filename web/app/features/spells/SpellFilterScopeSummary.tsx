@@ -1,7 +1,6 @@
+import { Fragment } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-
-import { SpellMetaBadge } from "./SpellMetaBadge";
 
 type SpellFilterScopeSummaryTranslate = (
   key: string,
@@ -158,44 +157,52 @@ export function SpellFilterScopeSummary({
   return (
     <div
       data-testid="spell-filter-scope-summary"
-      className="app-scope-surface rounded-md border px-3 py-2 text-xs leading-5 text-muted-foreground"
+      className="app-scope-surface min-w-0 rounded-md border px-3 py-2 text-xs leading-5 text-muted-foreground"
     >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-0.5 font-medium text-foreground/75">
+      <div className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+        <span className="mr-2 font-semibold text-foreground/80">
           {t("labels.filters")}
         </span>
-        {summaryItems.map((item) => (
-          <SpellMetaBadge
-            key={item.key}
-            kind="scope"
-            aria-label={`${item.label}: ${item.value}`}
-            className="max-w-full gap-1"
-          >
-            <span className="shrink-0 text-muted-foreground/75">
-              {item.label}:
-            </span>
+        {summaryItems.map((item, index) => (
+          <Fragment key={item.key}>
             <span
-              className={
-                item.isActive
-                  ? "truncate font-medium text-foreground/85"
-                  : "truncate text-muted-foreground"
-              }
+              aria-label={`${item.label}: ${item.value}`}
+              className="whitespace-normal"
             >
-              {item.value}
-            </span>
-            {item.key === "rulebooks" ? (
-              <span className="shrink-0 text-muted-foreground">
-                {t("rulebooks.settings-prefix")}
-                <Link
-                  to="/publications"
-                  className="underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  {t("rulebooks.publications-link")}
-                </Link>
-                {t("rulebooks.settings-suffix")}
+              <span className="text-muted-foreground">{item.label}</span>{" "}
+              <span
+                className={
+                  item.isActive
+                    ? "font-medium text-foreground/90"
+                    : "text-muted-foreground"
+                }
+              >
+                {item.value}
               </span>
+              {item.key === "rulebooks" ? (
+                <span className="text-muted-foreground">
+                  {t("rulebooks.settings-prefix")}
+                  <Link
+                    to="/publications"
+                    className="underline decoration-border underline-offset-2 hover:text-foreground hover:decoration-foreground/60"
+                  >
+                    {t("rulebooks.publications-link")}
+                  </Link>
+                  {t("rulebooks.settings-suffix")}
+                </span>
+              ) : null}
+            </span>
+            {index < summaryItems.length - 1 ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="px-1.5 text-muted-foreground/45"
+                >
+                  {"\u2060"}·
+                </span>{" "}
+              </>
             ) : null}
-          </SpellMetaBadge>
+          </Fragment>
         ))}
       </div>
     </div>
