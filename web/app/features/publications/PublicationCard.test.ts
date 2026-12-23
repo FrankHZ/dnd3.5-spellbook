@@ -212,8 +212,8 @@ describe("publication card", () => {
     );
   });
 
-  it("uses only accepted cover metadata and supplies a normal layout when it is missing", async () => {
-    const image = "https://example.invalid/accepted-cover.jpg";
+  it("omits cover image elements even when publicationImage metadata is present", async () => {
+    const image = "/media/rulebook/players-handbook.jpg";
     expect(
       await render(known, "en", {
         book: {
@@ -222,16 +222,7 @@ describe("publication card", () => {
           publicationReviewStatus: "accepted",
         },
       }),
-    ).toContain(image);
-    expect(
-      await render(known, "en", {
-        book: {
-          ...book,
-          publicationImage: image,
-          publicationReviewStatus: "review",
-        },
-      }),
-    ).not.toContain(image);
+    ).not.toContain("<img");
     expect(await render(known)).not.toContain("<img");
   });
 });

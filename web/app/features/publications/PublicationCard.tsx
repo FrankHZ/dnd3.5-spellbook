@@ -31,13 +31,8 @@ export function PublicationCard({
   onCheckedChange: (id: number, checked: boolean) => void;
 }) {
   const { t } = useTranslation("publications");
-  const [failedCover, setFailedCover] = useState<string>();
   const checkboxId = `publication-rulebook-${rulebook.id}`;
   const date = rulebook.publicationDate ?? rulebook.publicationYear;
-  const cover =
-    rulebook.publicationReviewStatus === "accepted"
-      ? rulebook.publicationImage
-      : undefined;
   const abbr = getPublicationAbbr(rulebook);
   const classes =
     stats?.classSources?.coverage === "bounded-candidates"
@@ -96,15 +91,6 @@ export function PublicationCard({
         </label>
       </h3>
       <div className="mt-auto flex h-6 items-center gap-1 text-xs text-muted-foreground @min-[13rem]:gap-2">
-        {cover && failedCover !== cover ? (
-          <img
-            src={cover}
-            alt=""
-            loading="lazy"
-            className="app-publication-cover h-6 w-[1.125rem] shrink-0 rounded-xs border object-contain"
-            onError={() => setFailedCover(cover)}
-          />
-        ) : null}
         <span
           className="inline-flex shrink-0 items-center gap-1 tabular-nums"
           title={entries}
