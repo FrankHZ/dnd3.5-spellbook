@@ -25,6 +25,7 @@ import {
   type DomainOption,
 } from "./PreparedClassSidebar";
 import { useMetaNames } from "~/i18n/hooks/useMetaNames";
+import { useClassScope } from "~/bootstrap/useClassScope";
 import { useBootstrap } from "~/bootstrap/useBootstrap";
 import {
   buildPreparedColumns,
@@ -50,10 +51,21 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
     lang === "zh" && displayPrefs.zhDisplay.classDomainLabelsWithEnglish
       ? metaNameWithEn
       : metaName;
-  const { classById, domainById } = useBootstrap();
+  const boot = useBootstrap();
+  const { domainById } = boot;
   const { selectedClassIds, selectedDomainIds } = preparedBook.getPrefs(
     book.id,
   );
+
+  const {
+    candidates: eligible,
+    classById,
+    label,
+  } = useClassScope(boot, selectedClassIds);
+  function classLabel(id: number) {
+    const item = classById.get(id);
+    return label(id, item ? classDomainName("classes", item) : "");
+  }
 
   const onAddSelected = ({ type, id }: { type: OptionType; id: number }) => {
     if (type === "class") {
@@ -85,9 +97,9 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
     return selectedClassIds.map((id) => ({
       type: "class",
       id,
-      name: classDomainName("classes", classById.get(id)),
+      name: classLabel(id),
     })) satisfies ClassOption[];
-  }, [selectedClassIds, classDomainName, classById]);
+  }, [selectedClassIds, classLabel]);
 
   const selectedDomains = useMemo(() => {
     return selectedDomainIds.map((id) => ({
@@ -154,7 +166,7 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
 
       for (const cl of cls) {
         const id = cl.id;
-        if (!classById.has(id)) continue;
+        if (!eligible.has(id)) continue;
         if (selectedClassSet.has(id)) continue;
         inc("class", id);
       }
@@ -174,7 +186,7 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
 
         const display =
           type === "class"
-            ? classDomainName("classes", classById.get(id))
+            ? classLabel(id)
             : classDomainName("domains", domainById.get(id));
 
         return {
@@ -182,7 +194,8 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
           id,
           count,
           name:
-            display || `${type === "class" ? t("common.class") : t("common.domain")} #${id}`,
+            display ||
+            `${type === "class" ? t("common.class") : t("common.domain")} #${id}`,
         };
       },
     );
@@ -201,7 +214,8 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
     byId,
     selectedClassIds,
     selectedDomainIds,
-    classById,
+    eligible,
+    classLabel,
     domainById,
     classDomainName,
     t,
@@ -232,8 +246,7 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
       });
     } catch {
       toast.error(t("prepared.copy.table-title"), {
-        description: t("prepared.copy.failed-description",
-        ),
+        description: t("prepared.copy.failed-description"),
       });
     }
   };

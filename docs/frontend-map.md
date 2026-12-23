@@ -66,6 +66,8 @@ text and browser account, collection, prepared or session state are excluded.
 ### Publications
 
 - page entry: `web/app/features/publications/PublicationScopePage.tsx`
+- individual card: `web/app/features/publications/PublicationCard.tsx`
+- shared statistics query: `web/app/bootstrap/usePublicationStats.ts`
 - grouping helper: `web/app/features/publications/publication-groups.ts`
 
 Purpose:

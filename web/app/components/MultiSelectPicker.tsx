@@ -164,7 +164,7 @@ export function MultiSelectPicker(props: {
                             onSelect={() => toggle(it.id)}
                             className="flex items-center justify-between"
                           >
-                            <span className="truncate">{it.name}</span>
+                            <span className="wrap-anywhere">{it.name}</span>
                             {checked && (
                               <span className="text-xs text-muted-foreground">
                                 {t("picker.selected")}
@@ -203,9 +203,9 @@ export function MultiSelectPicker(props: {
                     <ComboboxChip
                       key={value.id}
                       showRemove={false}
-                      className="max-w-full"
+                      className="h-auto min-h-5.5 max-w-full whitespace-normal"
                     >
-                      <span className="max-w-32 truncate sm:max-w-40">
+                      <span className="min-w-0 wrap-anywhere">
                         {value.name}
                       </span>
                       <Button
