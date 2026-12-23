@@ -1,7 +1,6 @@
+import { Fragment } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-
-import { SpellMetaBadge } from "./SpellMetaBadge";
 
 type SpellFilterScopeSummaryTranslate = (
   key: string,
@@ -160,42 +159,49 @@ export function SpellFilterScopeSummary({
       data-testid="spell-filter-scope-summary"
       className="app-scope-surface rounded-md border px-3 py-2 text-xs leading-5 text-muted-foreground"
     >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-0.5 font-medium text-foreground/75">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="font-semibold text-foreground/80">
           {t("labels.filters")}
         </span>
-        {summaryItems.map((item) => (
-          <SpellMetaBadge
-            key={item.key}
-            kind="scope"
-            aria-label={`${item.label}: ${item.value}`}
-            className="max-w-full gap-1"
-          >
-            <span className="shrink-0 text-muted-foreground/75">
-              {item.label}:
-            </span>
-            <span
-              className={
-                item.isActive
-                  ? "truncate font-medium text-foreground/85"
-                  : "truncate text-muted-foreground"
-              }
-            >
-              {item.value}
-            </span>
-            {item.key === "rulebooks" ? (
-              <span className="shrink-0 text-muted-foreground">
-                {t("rulebooks.settings-prefix")}
-                <Link
-                  to="/publications"
-                  className="underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  {t("rulebooks.publications-link")}
-                </Link>
-                {t("rulebooks.settings-suffix")}
+        {summaryItems.map((item, index) => (
+          <Fragment key={item.key}>
+            {index > 0 ? (
+              <span aria-hidden="true" className="text-muted-foreground/45">
+                ·
               </span>
             ) : null}
-          </SpellMetaBadge>
+            <span
+              aria-label={`${item.label}: ${item.value}`}
+              className="inline-flex min-w-0 max-w-full items-baseline gap-1"
+            >
+              <span className="shrink-0 text-muted-foreground">
+                {item.label}
+              </span>
+              <span className="min-w-0 truncate">
+                <span
+                  className={
+                    item.isActive
+                      ? "font-medium text-foreground/90"
+                      : "text-muted-foreground"
+                  }
+                >
+                  {item.value}
+                </span>
+                {item.key === "rulebooks" ? (
+                  <span className="text-muted-foreground">
+                    {t("rulebooks.settings-prefix")}
+                    <Link
+                      to="/publications"
+                      className="underline decoration-border underline-offset-2 hover:text-foreground hover:decoration-foreground/60"
+                    >
+                      {t("rulebooks.publications-link")}
+                    </Link>
+                    {t("rulebooks.settings-suffix")}
+                  </span>
+                ) : null}
+              </span>
+            </span>
+          </Fragment>
         ))}
       </div>
     </div>
