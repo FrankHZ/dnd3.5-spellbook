@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { json, Router, type Request } from "express";
 import { SPELL_REPORT_LIMIT, type SpellReportRequest } from "@dnd/contracts";
@@ -51,7 +52,10 @@ function client(req: Request) {
 // A single API process, bounded counters, no report text or persistent IP log.
 export function reportRouter() {
   const router = Router();
-  const inFlight = new Set<string>();
+  // Siteverify can accept a replay during network convergence. Reserve before
+  // the first await, across rate windows and even if the issue write times out.
+  // A token lives at most five minutes from issuance, before our first sighting.
+  const challenges = new Map<string, number>();
   const clients = new Map<string, number>();
   const windowMs = 10 * 60_000;
   let until = 0,
@@ -90,8 +94,13 @@ export function reportRouter() {
       if (!valid(input)) return res.status(400).json({});
       const config = reportConfig();
       if (!config) return res.status(503).json({});
-      if (inFlight.has(input.token)) return res.status(409).json({});
-      inFlight.add(input.token);
+      const now = Date.now();
+      for (const [key, expires] of challenges) {
+        if (expires <= now) challenges.delete(key);
+      }
+      const digest = createHash("sha256").update(input.token).digest("hex");
+      if (challenges.has(digest)) return res.status(409).json({});
+      challenges.set(digest, now + 300_000);
       try {
         if (!(await verifyReport(input.token, config.secret)))
           return res.status(403).json({});
@@ -110,8 +119,6 @@ export function reportRouter() {
       } catch {
         // The remote write may have succeeded. Never replay or expose provider errors.
         return res.status(502).json({});
-      } finally {
-        inFlight.delete(input.token);
       }
     },
   );

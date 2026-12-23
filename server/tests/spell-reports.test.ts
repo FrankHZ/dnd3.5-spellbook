@@ -200,7 +200,10 @@ it("does not log raw input, invalid JSON, or provider exceptions", async () => {
   const log = vi.spyOn(logger, "error");
   try {
     remote.mockRejectedValueOnce(new Error("private-provider-detail"));
-    await request(app).post("/api/spell-reports").send(input).expect(502, {});
+    await request(app)
+      .post("/api/spell-reports")
+      .send({ ...input, token: "log-test" })
+      .expect(502, {});
     await request(app)
       .post("/api/spell-reports")
       .type("json")
@@ -253,4 +256,70 @@ it("stops on installation authentication errors and timeouts", async () => {
   );
   await post().send(input).expect(502, {});
   expect(remote).toHaveBeenCalledTimes(3);
+});
+
+it.each([201, 502])(
+  "blocks a replay after a %i write across the rate window and expires the reservation",
+  async (status) => {
+    const local = express().use(reportRouter());
+    const time = vi.spyOn(Date, "now").mockReturnValue(0);
+    try {
+      await request(local).post("/").send({}).expect(400);
+      time.mockReturnValue(599_000);
+      responses();
+      if (status === 201)
+        remote.mockResolvedValueOnce(
+          Response.json({ number: 21 }, { status: 201 }),
+        );
+      else
+        remote.mockRejectedValueOnce(
+          new DOMException("unknown outcome", "TimeoutError"),
+        );
+      await request(local).post("/").send(input).expect(status);
+      await request(local).post("/").send(input).expect(409, {});
+      time.mockReturnValue(898_999);
+      await request(local)
+        .post("/")
+        .send({ ...input, note: "edited" })
+        .expect(409, {});
+      expect(remote).toHaveBeenCalledTimes(4);
+
+      responses();
+      remote.mockResolvedValueOnce(
+        Response.json({ number: 22 }, { status: 201 }),
+      );
+      await request(local)
+        .post("/")
+        .send({ ...input, token: "fresh" })
+        .expect(201, { number: 22 });
+      time.mockReturnValue(899_000);
+      remote.mockResolvedValueOnce(Response.json({ success: false }));
+      await request(local).post("/").send(input).expect(403);
+      expect(remote).toHaveBeenCalledTimes(9);
+      await request(local)
+        .post("/")
+        .send({ ...input, token: "fresh" })
+        .expect(409);
+    } finally {
+      time.mockRestore();
+    }
+  },
+);
+it("limits GitHub submission attempts to 30 site-wide even when writes fail", async () => {
+  const local = express().use(reportRouter());
+  for (let n = 1; n <= 30; n++) {
+    responses();
+    remote.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    await request(local)
+      .post("/")
+      .set("X-Real-IP", "192.0.2." + n)
+      .send({ ...input, token: "challenge-" + n })
+      .expect(502);
+  }
+  await request(local)
+    .post("/")
+    .set("X-Real-IP", "192.0.2.31")
+    .send({ ...input, token: "new" })
+    .expect(429);
+  expect(remote).toHaveBeenCalledTimes(120);
 });

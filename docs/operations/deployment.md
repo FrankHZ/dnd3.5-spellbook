@@ -499,7 +499,12 @@ and disable automated processing of reader text.
 
 The single API process accepts 10 attempts per address and 120 total per
 fixed ten-minute window, with at most 30 GitHub submission attempts. Counters
-reset on restart. Only loopback Nginx may supply the overwritten `X-Real-IP`.
+reset on restart. To cover [Turnstile network convergence](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/#token-reuse-and-network-convergence),
+the process reserves a token digest before verification for five minutes
+after first use. Replays return 409 even after an uncertain write or a rate
+window change. Expired entries are pruned on the next eligible request.
+Restarting clears this protection. A fresh challenge can submit a new report.
+Only loopback Nginx may supply the overwritten `X-Real-IP`.
 Behind Cloudflare the address can be shared across users unless Nginx restores
 visitor addresses from trusted proxies. Verify this before activation.
 Do not log request bodies or verification headers at the proxy. Reports
