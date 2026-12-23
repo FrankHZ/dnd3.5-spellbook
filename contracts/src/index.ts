@@ -12,3 +12,4 @@ export * from "./dice-closeout.js";
 export * from "./action-corrections.js";
 export * from "./action-rollout.js";
 export * from "./save-corrections.js";
+export * from "./dto/spell-report.js";

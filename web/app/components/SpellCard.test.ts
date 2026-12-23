@@ -49,7 +49,7 @@ describe("shared spell card report action", () => {
     ["full", false],
     ["full", true],
   ] as const)(
-    "keeps one report link in %s mode with collections=%s",
+    "keeps reporting off cards in %s mode with collections=%s",
     (detailMode, showActions) => {
       const html = renderToStaticMarkup(
         createElement(
@@ -58,17 +58,8 @@ describe("shared spell card report action", () => {
           createElement(SpellCard, { spell, detailMode, showActions }),
         ),
       );
-      expect(
-        html.match(
-          /https:\/\/github.com\/FrankHZ\/dnd3.5-spellbook\/issues\/new/g,
-        ),
-      ).toHaveLength(1);
-      expect(html).toContain('target="_blank"');
-      expect(html).toContain('rel="noopener noreferrer"');
-      expect(html).toContain(
-        'aria-label="actions.report — actions.report-hint"',
-      );
-      expect(html).toContain("Body+variant%3A+not+loaded+%28card%29");
+      expect(html).not.toContain("github.com");
+      expect(html).not.toContain("actions.report");
       expect(html.includes("prepared.prepare-action")).toBe(
         detailMode === "full" && showActions,
       );
