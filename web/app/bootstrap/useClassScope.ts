@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { getClasses, getPublicationStats } from "~/api/bootstrap";
+import { getClasses } from "~/api/bootstrap";
 import { useAppI18n } from "~/i18n/hooks/useAppI18n";
 import { useUserPrefs } from "~/state/user-prefs-state";
+import { usePublicationStats } from "./usePublicationStats";
 import { classScope } from "./class-scope";
 import type { useBootstrap } from "./useBootstrap";
 
@@ -13,13 +14,7 @@ export function useClassScope(
   const { state } = useUserPrefs();
   const { queryKey } = useAppI18n();
   const { t } = useTranslation("spell-browse");
-  const stats = useQuery({
-    queryKey: ["bootstrap", "publication-stats", queryKey],
-    queryFn: ({ signal }) => getPublicationStats(signal),
-    enabled: state.restrictClassSources,
-    retry: false,
-    staleTime: Infinity,
-  });
+  const stats = usePublicationStats(state.restrictClassSources);
   // Only raw API responses are cached. Recompute eligibility on every scope change.
   const waiting = state.restrictClassSources && stats.isPending;
   const { candidates, unknown } = classScope(

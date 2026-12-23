@@ -338,19 +338,23 @@ spell-index row vocabulary.
 
 Publications is a scope-management index. Keep it denser than a marketing or
 catalog page: compact controls first, then grouped publication families with
-rulebook rows. Grouping should reflect API-provided publication metadata rather
-than visual parsing of abbreviations or edition names.
+compact rulebook cards. Grouping should reflect API-provided publication
+metadata rather than visual parsing of abbreviations or edition names.
 
-Each row should keep the reader-facing title as the primary scan target. Put the
-curated display abbreviation in a stable source column, use the same quiet source
-badge treatment as other spell surfaces, and fall back to the source
-abbreviation only when needed. The abbreviation should not overpower family or
-category headings. Publication dates and source links can be supporting text;
-source kind and review status are data-workflow metadata and should not compete
-with the reader-facing scope choice. Avoid a stack of metadata badges in these
-rows.
+Use equal-sized cards across all categories and families at each viewport
+width. Keep empty columns when a group or search has fewer books. Give the
+title a consistent position and allow room for wrapping. Show the curated
+abbreviation (or the source abbreviation), date and selection above it.
+Omit unavailable covers, raw edition labels and review metadata.
 
-Sorting controls may reorder rows within a publication family by date or display
+Explain site counts and partial class coverage once above the catalog.
+Keep counts and source actions in the footer. Only books with confirmed
+class sources have a class button. Show the class icon and confirmed count
+at every width. Hover, keyboard focus or a tap reveals names and list types
+in a floating panel so rows stay aligned. The card and checkbox select the book.
+Opening a source or the class list leaves selection unchanged.
+
+Sorting controls may reorder cards within a publication family by date or display
 abbreviation, but should not change the category/family hierarchy. Treat missing
 dates as unknown and place them after dated rows rather than presenting fallback
 display order as chronology.
