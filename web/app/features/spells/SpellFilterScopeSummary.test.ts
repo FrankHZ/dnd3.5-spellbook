@@ -117,14 +117,14 @@ describe("buildSpellFilterScopeSummaryItems", () => {
     ]);
   });
 
-  it("renders scope items as a flat typographic strip without nested badges", () => {
+  it("renders scope items as a wrapping typographic strip without nested badges or truncation", () => {
     const html = renderToStaticMarkup(
       createElement(
         MemoryRouter,
         {},
         createElement(SpellFilterScopeSummary, {
-          classCount: 1,
-          classLabels: ["Wizard"],
+          classCount: 3,
+          classLabels: ["Runescarred Berserker", "Telflammar Shadowlord"],
           domainCount: 0,
           level: 3,
           rulebookCount: 2,
@@ -134,8 +134,11 @@ describe("buildSpellFilterScopeSummaryItems", () => {
     );
 
     expect(html).not.toContain('data-slot="badge"');
-    expect(html).toContain("Wizard");
+    expect(html).not.toContain("truncate");
+    expect(html).toContain("[overflow-wrap:anywhere]");
+    expect(html).toContain("Runescarred Berserker, Telflammar Shadowlord +1");
     expect(html).toContain("Publications");
-    expect(html).toContain("·");
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("\u2060·");
   });
 });
