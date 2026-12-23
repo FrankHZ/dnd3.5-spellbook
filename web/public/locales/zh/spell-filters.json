@@ -15,7 +15,6 @@
   "mechanics.mode-any": "每组内匹配任意已选选项；不同组之间同时生效。",
   "mechanics.title": "机制筛选",
   "sidebar.close": "关闭筛选",
-  "sidebar.description": "调整显示、职业/领域、环数和次级筛选。",
   "sidebar.open": "打开筛选",
   "sidebar.title": "筛选",
   "taxonomy.active-count_other": "已选{{count}}项",

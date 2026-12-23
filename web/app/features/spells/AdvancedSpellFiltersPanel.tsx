@@ -80,6 +80,7 @@ export function AdvancedSpellFiltersPanel({
           <div className="space-y-4">
             <TaxonomyFilterSelector
               value={draft}
+              defaultOpen={activeCount === 0}
               onChangeSchools={(schoolIds) =>
                 setDraft((current) =>
                   normalizeNormalizedFilters({ ...current, schoolIds }),

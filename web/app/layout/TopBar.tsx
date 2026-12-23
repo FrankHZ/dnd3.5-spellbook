@@ -4,6 +4,7 @@ import type { SpellSearchMode } from "@dnd/contracts";
 import { Menu, SearchIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
+  Link,
   NavLink,
   useLocation,
   useNavigate,
@@ -38,6 +39,7 @@ import {
 } from "~/features/search/search-url";
 import { isSearchQueryValid } from "~/features/search/validation";
 import { useAppI18n } from "~/i18n/hooks/useAppI18n";
+import { cn } from "~/lib/utils";
 import { useUserPrefs } from "~/state/user-prefs-state";
 
 function TopBarSearch() {
@@ -99,6 +101,7 @@ function TopBarSearch() {
               onChange={(e) => setText(e.target.value)}
               placeholder={t("input.placeholder")}
               aria-invalid={Boolean(error)}
+              className="min-w-[8rem] bg-background/70"
             />
             <ButtonGroup className="shrink-0">
               <Button
@@ -175,14 +178,22 @@ function TopBarNav() {
   const items = useTopBarItems();
 
   return (
-    <NavigationMenu viewport={false} className="hidden flex-none md:flex">
-      <NavigationMenuList className="gap-1">
+    <NavigationMenu viewport={false} className="hidden flex-none xl:flex">
+      <NavigationMenuList className="gap-0.5">
         {items.map((item) => (
           <NavigationMenuItem key={item.to}>
             <NavigationMenuLink asChild active={item.active}>
-              <NavLink to={item.to} className="px-3 py-2">
+              <Link
+                to={item.to}
+                className={cn(
+                  "rounded-md px-2.5 py-2 whitespace-nowrap",
+                  item.active
+                    ? "app-nav-link-active"
+                    : "text-foreground/80 hover:text-accent-foreground",
+                )}
+              >
                 {item.label}
-              </NavLink>
+              </Link>
             </NavigationMenuLink>
           </NavigationMenuItem>
         ))}
@@ -202,7 +213,7 @@ function MobileNavMenu() {
           type="button"
           variant="outline"
           size="icon-sm"
-          className="md:hidden"
+          className="xl:hidden"
           aria-label={t("nav.open")}
         >
           <Menu className="size-4" />
@@ -212,22 +223,24 @@ function MobileNavMenu() {
         <SheetHeader className="border-b pb-4">
           <SheetTitle>{t("brand.title")}</SheetTitle>
         </SheetHeader>
-        <div className="flex flex-col gap-2 p-4">
+        <div className="flex flex-col gap-1.5 p-4">
           {items.map((item) => (
             <SheetClose asChild key={item.to}>
-              <NavLink
+              <Link
                 to={item.to}
-                className={`rounded-md px-3 py-2 text-sm transition-colors ${
+                aria-current={item.active ? "page" : undefined}
+                className={cn(
+                  "rounded-md px-3 py-2 text-sm transition-colors",
                   item.active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-foreground hover:bg-accent hover:text-accent-foreground"
-                }`}
+                    ? "border-l-2 border-[var(--app-binding)] bg-accent font-semibold text-accent-foreground"
+                    : "text-foreground hover:bg-accent hover:text-accent-foreground",
+                )}
               >
                 {item.label}
-              </NavLink>
+              </Link>
             </SheetClose>
           ))}
-          <div className="pt-2">
+          <div className="pt-2 md:hidden">
             <LangToggle />
           </div>
         </div>
@@ -271,17 +284,17 @@ export default function TopBar() {
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3">
         <NavLink
           to="/browse"
-          className="app-brand-mark min-w-0 flex-1 truncate text-sm font-bold sm:flex-none sm:text-base"
+          className="app-brand-mark min-w-0 flex-1 truncate text-sm font-bold tracking-tight sm:flex-none sm:text-base"
         >
           {t("brand.title")}
         </NavLink>
 
-        <MobileNavMenu />
         <TopBarSearch />
         <TopBarNav />
-        <div className="hidden md:block">
+        <div className="hidden shrink-0 md:block">
           <LangToggle />
         </div>
+        <MobileNavMenu />
       </div>
     </header>
   );

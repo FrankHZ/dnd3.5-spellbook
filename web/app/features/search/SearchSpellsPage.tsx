@@ -7,6 +7,7 @@ import {
   hasApiErrorCode,
 } from "~/api/http";
 import { searchSpells } from "~/api/spells";
+import { useBootstrap } from "~/bootstrap/useBootstrap";
 import Pager from "~/components/Pager";
 import { SpellCard } from "~/components/SpellCard";
 import { StatusCard } from "~/components/StatusCard";
@@ -43,11 +44,11 @@ export default function SearchSpellsPage() {
   const { state } = useUserPrefs();
   const { spellCardDetails, setSpellCardDetails } = useDisplayPrefs();
   const rulebookIds = state.selectedRulebookIds;
-  const { queryKey } = useAppI18n();
+  const { lang, queryKey, name } = useAppI18n();
+  const boot = useBootstrap();
   const { t } = useTranslation("spell-search");
   const [params, setParams] = useSearchParams();
 
-  const { lang } = useAppI18n();
   const searchScope = useMemo(() => parseSearchScope(params), [params]);
   const qParam = searchScope.q;
   const isValid = isSearchQueryValid(qParam, lang, searchScope.mode);
@@ -146,6 +147,26 @@ export default function SearchSpellsPage() {
     return buildSearchPageUrl(searchScope, nextPage);
   }
 
+  const classLabels = useMemo(() => {
+    const classById = new Map(
+      (boot.classes.data?.items ?? []).map((item) => [item.id, item]),
+    );
+    return searchScope.classIds
+      .map((id) => classById.get(id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .map((item) => name(item));
+  }, [boot.classes.data?.items, name, searchScope.classIds]);
+
+  const domainLabels = useMemo(() => {
+    const domainById = new Map(
+      (boot.domains.data?.items ?? []).map((item) => [item.id, item]),
+    );
+    return searchScope.domainIds
+      .map((id) => domainById.get(id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .map((item) => name(item));
+  }, [boot.domains.data?.items, name, searchScope.domainIds]);
+
   return (
     <div className="page-side">
       <div className="app-filter-layout">
@@ -223,7 +244,9 @@ export default function SearchSpellsPage() {
 
           <SpellFilterScopeSummary
             classCount={searchScope.classIds.length}
+            classLabels={classLabels}
             domainCount={searchScope.domainIds.length}
+            domainLabels={domainLabels}
             level={searchScope.level}
             rulebookCount={rulebookIds.length}
             taxonomyFilterCount={countTaxonomyFilters(searchScope.filters)}

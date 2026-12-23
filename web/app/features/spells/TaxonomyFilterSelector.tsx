@@ -115,6 +115,7 @@ export function TaxonomyFilterSelector({
   onChangeSchools,
   onChangeSubschools,
   onChangeDescriptorFilters,
+  defaultOpen = false,
 }: {
   value: SpellTaxonomyFilterIds;
   onChangeSchools: (next: number[]) => void;
@@ -123,6 +124,7 @@ export function TaxonomyFilterSelector({
     descriptorIds: number[];
     descriptorBuckets: SpellDescriptorBucketKey[];
   }) => void;
+  defaultOpen?: boolean;
 }) {
   const { t } = useTranslation("spell-filters");
   const { lang } = useAppI18n();
@@ -143,7 +145,7 @@ export function TaxonomyFilterSelector({
   );
   const hideManeuverTaxonomy = rulebookScopeReady && !showManeuverTaxonomy;
   const activeCount = countTaxonomyFilters(value);
-  const [open, setOpen] = useState(activeCount > 0);
+  const [open, setOpen] = useState(defaultOpen || activeCount > 0);
   const groupLabel = (item: SpellFilterVocabularyItem) =>
     t(taxonomyGroupKey(item.category));
 

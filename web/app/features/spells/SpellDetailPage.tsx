@@ -15,6 +15,7 @@ import LevelsSection from "./LevelsSection";
 import SpellReportDialog from "./SpellReportDialog";
 import DescriptionSection from "./DescriptionSection";
 import RelatedSpellsSection from "./RelatedSpellsSection";
+import { useDisplayPrefs } from "~/features/display/useDisplayPrefs";
 import { useAppI18n } from "~/i18n/hooks/useAppI18n";
 import { getSpellDescription } from "~/i18n/display/spell-description";
 import { getSpellShortDescription } from "~/i18n/display/spell-short-description";
@@ -55,10 +56,12 @@ function SpellDetailSkeleton() {
 
 function SpellHeader({
   title,
+  secondaryTitle,
   shortDescription,
   spellId,
 }: {
   title: string;
+  secondaryTitle?: string;
   shortDescription?: string;
   spellId: number;
 }) {
@@ -66,11 +69,16 @@ function SpellHeader({
     <div className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="app-spell-title text-2xl font-semibold leading-tight">
-            {title}
+          <h1 className="app-spell-title flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-2xl font-semibold leading-tight tracking-tight">
+            <span>{title}</span>
+            {secondaryTitle ? (
+              <span className="text-base font-normal text-muted-foreground sm:text-lg">
+                {secondaryTitle}
+              </span>
+            ) : null}
           </h1>
           {shortDescription ? (
-            <p className="app-spell-deck mt-3 max-w-3xl border-l-2 pl-3 text-sm leading-6 text-foreground/75">
+            <p className="app-spell-deck mt-2.5 max-w-3xl border-l-2 pl-3 text-sm leading-6 text-foreground/75">
               {shortDescription}
             </p>
           ) : null}
@@ -123,6 +131,7 @@ function SpellOverviewSection({
 export default function SpellDetailPage() {
   const { id } = useParams();
   const { lang, spellName } = useAppI18n();
+  const displayPrefs = useDisplayPrefs();
   const { t } = useTranslation(["spell-detail", "collections"]);
   const { metaName } = useMetaNames();
   const { rulebookDisplay } = useRulebookDisplay();
@@ -196,21 +205,31 @@ export default function SpellDetailPage() {
   const sourceText = spell.page
     ? `${source.abbr} · p. ${spell.page}`
     : source.abbr;
+  const showSplitBilingualTitle =
+    lang === "zh" &&
+    Boolean(displayPrefs.zhDisplay?.spellNamesWithEnglish) &&
+    Boolean(spell.i18n?.name) &&
+    spell.i18n?.name !== spell.name;
 
   return (
     <div className="page-side">
       <div className="app-spell-detail-layout">
         <div className="app-spell-detail-header">
           <SpellHeader
-            title={spellName(spell)}
+            title={
+              showSplitBilingualTitle
+                ? (spell.i18n?.name ?? spell.name)
+                : spellName(spell)
+            }
+            secondaryTitle={showSplitBilingualTitle ? spell.name : undefined}
             shortDescription={shortDescription}
             spellId={spell.id}
           />
         </div>
 
         <div className="app-spell-detail-sidebar space-y-4">
-          <Card className="app-side-card">
-            <CardContent className="app-side-card-content space-y-4">
+          <Card className="app-side-card app-side-card-framed">
+            <CardContent className="app-side-card-content space-y-3.5">
               <SpellOverviewSection
                 report={
                   <SpellReportDialog

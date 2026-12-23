@@ -7,7 +7,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "~/components/ui/card";
@@ -59,11 +58,11 @@ export function FilterSidebarCard({
   return (
     <aside
       className={cn(
-        "w-full shrink-0 self-start transition-[width]",
+        "w-full shrink-0 self-start transition-[width] md:sticky md:top-[var(--app-sticky-top-offset)]",
         open ? "md:w-80" : "md:w-11",
       )}
     >
-      <div className="md:sticky md:top-3">
+      <div>
         {!open && (
           <div className="app-side-card-collapsed md:border-0 md:bg-transparent md:p-0 md:shadow-none">
             <Button
@@ -89,15 +88,16 @@ export function FilterSidebarCard({
 
         {open && (
           <Card id={sidebarId} className="app-side-card">
-            <CardHeader className="app-side-card-header">
-              <CardTitle>{t("sidebar.title")}</CardTitle>
-              <CardDescription>{t("sidebar.description")}</CardDescription>
-              <CardAction>
+            <CardHeader className="app-side-card-header flex flex-row items-center justify-between gap-2">
+              <CardTitle className="text-sm font-semibold">
+                {t("sidebar.title")}
+              </CardTitle>
+              <CardAction className="self-center">
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8 shrink-0"
+                  className="size-7 shrink-0"
                   aria-label={t("sidebar.close")}
                   aria-expanded={true}
                   aria-controls={sidebarId}
