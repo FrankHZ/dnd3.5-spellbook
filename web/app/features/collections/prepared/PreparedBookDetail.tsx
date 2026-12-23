@@ -44,6 +44,7 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
   const { lang, queryKey, name } = useAppI18n();
   const { preparedBook } = useCollections();
   const [mode, setMode] = useState<ViewMode>("normal");
+  const [showEmptyLevels, setShowEmptyLevels] = useState(false);
 
   const { metaName, metaNameWithEn } = useMetaNames();
   const displayPrefs = useDisplayPrefs();
@@ -302,6 +303,19 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
                   {t("prepared.reset-used")}
                 </Button>
 
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={showEmptyLevels ? "secondary" : "outline"}
+                  aria-pressed={showEmptyLevels}
+                  data-active={showEmptyLevels}
+                  onClick={() => setShowEmptyLevels((current) => !current)}
+                  disabled={book.entries.length === 0}
+                  className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
+                >
+                  {t("prepared.show-empty-levels")}
+                </Button>
+
                 <ButtonGroup>
                   <Button
                     size="icon-sm"
@@ -350,6 +364,7 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
                   columns={columns}
                   byId={byId}
                   mode={mode}
+                  showEmptyLevels={showEmptyLevels}
                   rowMinHeight={DEFAULT_PREPARED_ROW_MIN_HEIGHT}
                 />
               )}

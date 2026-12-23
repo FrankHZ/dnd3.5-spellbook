@@ -121,9 +121,11 @@ second scrollbar-width margin compensation on top of that reserved gutter.
 
 For simple page titles, use the shared `PageHeader` component so settings,
 collections, about/status, and similar utility screens keep the same title,
-description, and action alignment. Feature-specific reading surfaces such as
-Spell Detail may keep their own header when rule text, local actions, or
-metadata hierarchy need a custom reading layout.
+description, and action alignment. Anchor the left binding rule to the heading
+block rather than the outer flex container so wrapped mobile actions stay clean.
+Feature-specific reading surfaces such as Spell Detail may keep their own
+header when rule text, local actions, or metadata hierarchy need a custom
+reading layout.
 
 Responsive presentation must keep one semantic page title. Reorder or restyle
 the same heading through CSS layout instead of rendering separate desktop and
@@ -394,8 +396,12 @@ Preserve:
 
 Treat spreadsheet-friendly copy/export behavior as a core design constraint.
 The sticky toolbar and per-level sections should share the same restrained work
-surface vocabulary. Import is a neutral data action; reserve destructive
-emphasis for clear and for an explicitly chosen replacement action.
+surface vocabulary. Ready, used, and reserved slot rows should stay within the
+warm paper/crimson/amber reference-book palette rather than using clashing
+neon greens or saturated red blocks; hide empty level cards by default when
+slots exist while offering a one-click toggle to show all 0–9 levels. Import is
+a neutral data action; use outlined destructive emphasis for header clear and
+replacement actions.
 
 ### Settings
 

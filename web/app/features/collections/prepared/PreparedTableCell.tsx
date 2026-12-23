@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import {
+  Check,
   ExternalLink,
   Lock,
   LockOpen,
@@ -25,7 +26,7 @@ import { DEFAULT_PREPARED_ROW_MIN_HEIGHT } from "./prepared-layout";
 import { summarizePreparedEntry } from "./prepared-entry-summary";
 
 const TRAILING_ACTION_BUTTON_CLASS =
-  "shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:text-foreground";
+  "shrink-0 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 hover:text-foreground";
 const TRAILING_ICON_CLASS = "h-3 w-3";
 const INFO_ICON_SLOT_CLASS =
   "inline-flex shrink-0 items-center gap-0.5 text-muted-foreground";
@@ -111,10 +112,10 @@ export function PreparedTableCell({
 
   const bg =
     entry.state === "used"
-      ? "bg-red-200/80 hover:bg-red-200"
+      ? "app-slot-used"
       : entry.state === "reserved"
-        ? "bg-amber-100 hover:bg-amber-200"
-        : "bg-emerald-50 hover:bg-emerald-100";
+        ? "app-slot-reserved"
+        : "app-slot-ready";
   const isToggleInteractive = mode === "normal" && entry.state !== "reserved";
 
   const onToggle = () => {
@@ -144,19 +145,33 @@ export function PreparedTableCell({
       }
       title={summary.effectiveDisplayName}
     >
-      {mode === "normal" && entry.state != "reserved" && (
-        <div
+      {mode === "normal" && entry.state !== "reserved" && (
+        <span
+          aria-hidden="true"
           className={cn(
-            "h-3 w-3 shrink-0 rounded border",
+            "grid size-3.5 shrink-0 place-content-center rounded-[3px] border transition-colors",
             entry.state === "used"
-              ? "bg-red-600 border-red-700"
-              : "bg-white border-slate-300",
+              ? "border-destructive bg-destructive text-white"
+              : "border-foreground/35 bg-background",
           )}
+        >
+          {entry.state === "used" ? <Check className="size-2.5 stroke-[3]" /> : null}
+        </span>
+      )}
+      {mode === "normal" && entry.state === "reserved" && (
+        <Lock
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-amber-700/80"
         />
       )}
 
-      <div className="min-w-0 flex max-w-[70%] items-center gap-1.5">
-        <div className="min-w-0 truncate font-medium">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div
+          className={cn(
+            "min-w-0 truncate font-medium",
+            entry.state === "used" && "text-muted-foreground line-through",
+          )}
+        >
           {summary.effectiveDisplayName}
         </div>
 

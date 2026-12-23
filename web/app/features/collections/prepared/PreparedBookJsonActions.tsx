@@ -147,7 +147,8 @@ export function PreparedBookJsonActions({ book }: { book: PreparedBook }) {
       </Tooltip>
       <Button
         size="sm"
-        variant="destructive"
+        variant="outline"
+        className="app-destructive-outline"
         onClick={onClear}
         disabled={isImporting || book.entries.length === 0}
       >

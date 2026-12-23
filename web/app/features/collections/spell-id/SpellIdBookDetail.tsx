@@ -6,13 +6,14 @@ import { SpellCard } from "~/components/SpellCard";
 import { StatusCard } from "~/components/StatusCard";
 import { Card, CardContent } from "~/components/ui/card";
 import { useDisplayPrefs } from "~/features/display/useDisplayPrefs";
+import { SpellCardDetailToggle } from "~/features/spells/SpellCardDetailToggle";
 import { useAppI18n } from "~/i18n/hooks/useAppI18n";
 import type { SpellIdBook } from "~/storage/collections.type";
 
 export function SpellIdBookDetail({ book }: { book: SpellIdBook }) {
   const { t } = useTranslation("collections");
   const { queryKey } = useAppI18n();
-  const { spellCardDetails } = useDisplayPrefs();
+  const { spellCardDetails, setSpellCardDetails } = useDisplayPrefs();
   const ids = book.spellIds;
 
   const batchQuery = useQuery({
@@ -32,8 +33,17 @@ export function SpellIdBookDetail({ book }: { book: SpellIdBook }) {
 
   return (
     <div className="space-y-3">
-      <div className="px-1 text-sm text-muted-foreground">
-        {t("spell-id.spell-count", { count: ids.length })}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="text-sm text-muted-foreground">
+          {t("spell-id.spell-count", { count: ids.length })}
+        </div>
+        {ids.length > 0 && (
+          <SpellCardDetailToggle
+            mode={spellCardDetails}
+            onModeChange={setSpellCardDetails}
+            label={t("spell-id.show-card-details")}
+          />
+        )}
       </div>
 
       {ids.length === 0 && (
