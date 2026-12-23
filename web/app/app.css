@@ -651,12 +651,8 @@
 }
 
 .app-publication-card-selected {
+  background: color-mix(in oklch, var(--app-binding-soft) 45%, var(--card));
   box-shadow: inset 2px 0 var(--app-binding);
-}
-
-.app-publication-cover {
-  border-color: var(--app-rule);
-  background: var(--muted);
 }
 
 .app-side-card {

@@ -354,7 +354,9 @@ Use equal-sized cards across all categories and families at each viewport
 width. Keep empty columns when a group or search has fewer books. Give the
 title a consistent position and allow room for wrapping. Show the curated
 abbreviation (or the source abbreviation), date and selection above it.
-Omit unavailable covers, raw edition labels and review metadata.
+Do not render copyrighted book cover thumbnails, raw edition labels, or review
+metadata on cards; keep selected cards clearly distinguishable with a quiet
+binding tint and border.
 
 Explain site counts and partial class coverage once above the catalog.
 Keep counts and source actions in the footer. Only books with confirmed

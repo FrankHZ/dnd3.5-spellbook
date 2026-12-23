@@ -3,7 +3,13 @@ import type {
   PublicationStats,
   Rulebook,
 } from "@dnd/contracts";
-import { ArrowUpDown, ScrollText, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowUpDown,
+  Check,
+  ScrollText,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -133,7 +139,7 @@ function PublicationGrid({
   const displayPrefs = useDisplayPrefs();
   const meta = useMetaI18n();
   return (
-    <FieldGroup className="grid grid-cols-1 gap-2 p-2 min-[360px]:grid-cols-2 min-[540px]:grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))]">
+    <FieldGroup className="grid grid-cols-1 gap-2 p-2 min-[360px]:grid-cols-2 min-[540px]:grid-cols-[repeat(auto-fill,minmax(13.25rem,1fr))]">
       {rulebooks.map((rulebook) => (
         <PublicationCard
           key={rulebook.id}
@@ -282,6 +288,7 @@ export default function PublicationScopePage() {
     [statsQuery.data],
   );
   const [query, setQuery] = useState("");
+  const [selectedOnly, setSelectedOnly] = useState(false);
   const [sort, setSort] = useState<PublicationSort>("date");
   const selectedRulebookSet = useMemo(
     () => new Set(state.selectedRulebookIds),
@@ -290,10 +297,12 @@ export default function PublicationScopePage() {
 
   const visibleRulebooks = useMemo(
     () =>
-      rulebooks.filter((rulebook) =>
-        matchesRulebookQuery(rulebook, displayRulebook(rulebook).name, query),
+      rulebooks.filter(
+        (rulebook) =>
+          (!selectedOnly || selectedRulebookSet.has(rulebook.id)) &&
+          matchesRulebookQuery(rulebook, displayRulebook(rulebook).name, query),
       ),
-    [displayRulebook, query, rulebooks],
+    [displayRulebook, query, rulebooks, selectedOnly, selectedRulebookSet],
   );
   const groups = useMemo(
     () => groupRulebooksByPublication(visibleRulebooks, sort),
@@ -357,13 +366,27 @@ export default function PublicationScopePage() {
       <div className="space-y-2">
         <section className="app-publication-controls flex flex-col gap-2 rounded-md border bg-card p-2 shadow-xs lg:flex-row lg:items-center">
           <div className="flex flex-1 flex-wrap items-center gap-2">
-            <Input
-              className="basis-full sm:min-w-40 sm:flex-1"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("controls.search-placeholder")}
-              aria-label={t("controls.search-label")}
-            />
+            <div className="relative basis-full sm:min-w-40 sm:flex-1">
+              <Input
+                className={query ? "pr-8" : undefined}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("controls.search-placeholder")}
+                aria-label={t("controls.search-label")}
+              />
+              {query ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t("actions.clear-search")}
+                  onClick={() => setQuery("")}
+                  className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </Button>
+              ) : null}
+            </div>
             <Select
               value={sort}
               onValueChange={(value) => setSort(value as PublicationSort)}
@@ -383,6 +406,17 @@ export default function PublicationScopePage() {
                 <SelectItem value="abbr">{t("sort.abbr")}</SelectItem>
               </SelectContent>
             </Select>
+            <Button
+              type="button"
+              variant={selectedOnly ? "secondary" : "ghost"}
+              aria-pressed={selectedOnly}
+              data-active={selectedOnly}
+              onClick={() => setSelectedOnly((current) => !current)}
+              className="data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
+            >
+              <Check className="hidden min-[380px]:block" aria-hidden="true" />
+              {t("controls.selected-only")}
+            </Button>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
@@ -500,18 +534,40 @@ export default function PublicationScopePage() {
           />
         ) : groups.length === 0 ? (
           <StatusCard
-            title={t("status.empty-title")}
-            description={t("status.empty-description")}
+            title={
+              selectedOnly && !query
+                ? t("status.empty-selected-title")
+                : t("status.empty-title")
+            }
+            description={
+              selectedOnly && !query
+                ? t("status.empty-selected-description")
+                : t("status.empty-description")
+            }
             actions={
-              query ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setQuery("")}
-                >
-                  {t("actions.clear-search")}
-                </Button>
+              query || selectedOnly ? (
+                <div className="flex flex-wrap gap-2">
+                  {query ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setQuery("")}
+                    >
+                      {t("actions.clear-search")}
+                    </Button>
+                  ) : null}
+                  {selectedOnly ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedOnly(false)}
+                    >
+                      {t("actions.show-all")}
+                    </Button>
+                  ) : null}
+                </div>
               ) : null
             }
           />

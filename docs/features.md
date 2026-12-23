@@ -269,7 +269,8 @@ Current behavior:
   counted once per record rather than by translated variant or spell-list row
 - equal-sized cards show a site entry count and, when available, a confirmed
   class count. Hover, focus or tap the class count to see details without
-  changing selection or grid layout. The footer omits missing or failed covers
+  changing selection or grid layout. Cards omit book cover thumbnails so
+  missing copyrighted assets never cause 404 requests or layout shifts
 - the optional class source switch defaults to off and resets with publication
   defaults. Browse, Search and prepared recommendations start with the existing
   `/api/classes` spell availability and prestige scope. Any supported source
@@ -277,7 +278,9 @@ Current behavior:
   PHB classes are exempt. Missing evidence (including older servers) keeps
   candidates marked unverified. Out-of-scope selections remain active and
   removable. A separate all-book lookup resolves missing names only.
-- users can search publications by title, abbreviation, family, or year
+- users can search publications by title, abbreviation, family, or year, clear
+  the active search query in one click, and filter the catalog to selected
+  rulebooks only
 - users can sort cards within each existing category/family by publication date
   or display abbreviation; category and family ordering stays stable
 - users can select or clear visible results, toggle a family, toggle one
