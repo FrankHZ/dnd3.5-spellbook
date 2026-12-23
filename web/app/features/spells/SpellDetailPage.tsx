@@ -12,6 +12,7 @@ import { Separator } from "~/components/ui/separator";
 import ComponentsSection from "./ComponentsSection";
 import { MechanicsSection } from "./MechanicSection";
 import LevelsSection from "./LevelsSection";
+import SpellReportDialog from "./SpellReportDialog";
 import DescriptionSection from "./DescriptionSection";
 import RelatedSpellsSection from "./RelatedSpellsSection";
 import { useAppI18n } from "~/i18n/hooks/useAppI18n";
@@ -84,10 +85,12 @@ function SpellHeader({
 }
 
 function SpellOverviewSection({
+  report,
   sourceText,
   schoolText,
   descriptors,
 }: {
+  report: React.ReactNode;
   sourceText: string;
   schoolText: string;
   descriptors: Array<{ key: string; label: string }>;
@@ -96,7 +99,10 @@ function SpellOverviewSection({
 
   return (
     <section className="space-y-2">
-      <div className="app-section-kicker">{t("sections.overview")}</div>
+      <div className="flex items-center justify-between">
+        <div className="app-section-kicker">{t("sections.overview")}</div>
+        {report}
+      </div>
       <div className="flex flex-wrap gap-1.5">
         <SpellMetaBadge kind="source" size="regular">
           {sourceText}
@@ -206,6 +212,13 @@ export default function SpellDetailPage() {
           <Card className="app-side-card">
             <CardContent className="app-side-card-content space-y-4">
               <SpellOverviewSection
+                report={
+                  <SpellReportDialog
+                    key={spell.id}
+                    spell={spell}
+                    source={sourceText}
+                  />
+                }
                 sourceText={sourceText}
                 schoolText={schoolText}
                 descriptors={descriptorItems}

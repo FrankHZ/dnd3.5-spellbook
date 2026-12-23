@@ -1,6 +1,7 @@
 import express, { type Application } from "express";
 import cors from "cors";
 
+import { reportRouter } from "#server/routes/spell-reports.routes";
 import { spellsRouter } from "#server/routes/spells.routes";
 import { notFoundMiddleware } from "#server/middlewares/notfound.middleware";
 import { errorMiddleware } from "#server/middlewares/error.middleware";
@@ -21,6 +22,7 @@ const app: Application = express();
 // Middleware
 app.use(securityHeadersMiddleware);
 app.use(cors(createCorsOptions()));
+app.use("/api/spell-reports", reportRouter());
 app.use(express.json());
 app.use(i18nQuery);
 

@@ -466,6 +466,56 @@ SPELLBOOK_CORS_ORIGINS=https://www.d20spellcodex.com
 TLS is still an operations item. Add HSTS only after HTTPS termination is
 configured and verified for the production domain.
 
+### Private spell reports
+
+`POST /api/spell-reports` is an optional anonymous write to a dedicated
+private issue inbox. No SQLite migration or application-state write is
+required. Feedback is untrusted and must be reviewed before acting on it.
+Keep the inbox private throughout its lifetime, restrict access to maintainers
+and disable automated processing of reader text.
+
+1. Install a dedicated GitHub App on just the private inbox. Enable Issues
+   and grant Issues read/write with the default Metadata read permission.
+   No user authorization, webhook or code access is needed. Register a
+   Managed Turnstile widget for `www.d20spellcodex.com`.
+2. After separate production authorization, configure the API service
+   environment with `FEEDBACK_GITHUB_APP_ID`, `FEEDBACK_GITHUB_INSTALLATION_ID`,
+   `FEEDBACK_GITHUB_REPOSITORY` (exact case, owner/repository),
+   `FEEDBACK_GITHUB_PRIVATE_KEY_PATH` (absolute PEM path outside checkouts
+   and releases, readable only by the service and operators), and
+   `TURNSTILE_SECRET_KEY`. Keep these out of frontend builds and public logs.
+   Restart the API. Missing configuration returns 503 for valid requests.
+3. Set only the public `VITE_TURNSTILE_SITE_KEY` for the frontend build and
+   rebuild. Without it the dialog supports local copying only. The API checks
+   Siteverify success, hostname and action `spell_report`, looks up the spell
+   and checks private visibility, exact repository identity and Issues support
+   before posting. It returns only the issue number on confirmed creation.
+4. Test offline with `npm run test:server -- spell-reports` and
+   `npm run test:web -- spell-report SpellCard`. Real end-to-end verification
+   creates a private issue and needs separate approval. Use synthetic text,
+   confirm the receipt matches one issue, and check that neither logs nor
+   the issue include credentials or verification tokens. Avoid automatic
+   retries after a timeout because the issue may already exist.
+
+The single API process accepts 10 attempts per address and 120 total per
+fixed ten-minute window, with at most 30 GitHub submission attempts. Counters
+reset on restart. To cover [Turnstile network convergence](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/#token-reuse-and-network-convergence),
+the process reserves a token digest before verification for five minutes
+after first use. Replays return 409 even after an uncertain write or a rate
+window change. Expired entries are pruned on the next eligible request.
+Restarting clears this protection. A fresh challenge can submit a new report.
+Only loopback Nginx may supply the overwritten `X-Real-IP`.
+Behind Cloudflare the address can be shared across users unless Nginx restores
+visitor addresses from trusted proxies. Verify this before activation.
+Do not log request bodies or verification headers at the proxy. Reports
+accept up to 2,000 UTF-16 code units of text and 24 KiB of JSON.
+
+To stop new writes, unset the server Turnstile secret and restart the API.
+Remove the public site key and rebuild to return to copy-only mode. If a
+credential is exposed, revoke it separately with authorization. Restore by
+rechecking repository access and credentials and repeating the enablement
+sequence. Existing private issues are unaffected.
+
 ### Nginx
 
 Nginx is the API reverse proxy on the backend host.

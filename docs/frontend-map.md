@@ -51,6 +51,14 @@ Purpose:
 - render the detailed spell view, sidebar metadata overview, and related
   reference context
 
+The overview opens `SpellReportDialog` separately from collection actions.
+Only spell detail pages offer reporting. Drafts live in component state for
+the current spell. Opening the dialog loads verification when configured.
+Submitting posts the note, spell ID, language, field sources, frontend version
+and verification token. The server resolves book and name data. A failed
+request preserves the draft and requires fresh verification. Copying a draft
+does not include the token. See [private feedback](operations/deployment.md#private-spell-reports).
+
 ### Publications
 
 - page entry: `web/app/features/publications/PublicationScopePage.tsx`
