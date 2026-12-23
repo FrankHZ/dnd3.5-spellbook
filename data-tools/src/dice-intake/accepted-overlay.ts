@@ -8,6 +8,13 @@ import {requireKnownAnnotations} from "../rules-content/known-annotations";
 import {assertImportableRulesContentArtifact, verifyRulesContentArtifactProvenance} from "../rules-content/artifact";
 import type {NormalizedRulesContent} from "../rules-content/normalize";
 
+export type SummaryCorrection = {
+  before: {id: string; spellId: number; rulebookId: number; lang: string; variant: string;
+    summaryText: string; sourceKey: string; sourceKind: string; sourceName: string;
+    reviewStatus: string; createdAt: string; updatedAt: string};
+  after: {summaryText: string; sourceKey: string; sourceName: string; sourceKind: string};
+};
+
 /** Authenticated source owners supply rows and a fixed public-safe build note.
  * This internal primitive never interprets a proposal or grants acceptance. */
 export type AcceptedOverlayInput = {
@@ -17,7 +24,8 @@ export type AcceptedOverlayInput = {
   verifyTargets: (db: Database.Database) => void;
   /** A whole-book owner may reject additional effective rows outside its targets. */
   verifyScope?: (db: Database.Database) => void;
-  /** The fixed clause owner alone supports exact present predecessors. */
+  /** Only the fixed cross-book owner changes selected summaries alongside bodies. */
+  summaries?: SummaryCorrection[];
   correction?: { before: (Record<string, unknown> | null)[];
     verifyPriorAnnotations: (db: Database.Database, meta: Record<string, unknown>) => void };
 };
@@ -53,8 +61,9 @@ function inspectOverlay(db: Database.Database, input: AcceptedOverlayInput) {
   const {rows, noteKey, note: acceptedNote} = input;
   assert(rows.length > 0, "empty accepted overlay");
   assert.equal(new Set(rows.map(r => r.spellId)).size, rows.length, "duplicate accepted target");
-  assert(["cityscapeDbEnglish", "diceDbEnglishCloseout", "actionClauseCorrections", "actionClauseRollout", "saveClauseCorrections"].includes(noteKey), "unsupported annotation owner");
-  assert.equal(Boolean(input.correction), ["actionClauseCorrections", "actionClauseRollout", "saveClauseCorrections"].includes(noteKey), "correction requires its fixed owner");
+  assert(["cityscapeDbEnglish", "diceDbEnglishCloseout", "actionClauseCorrections", "actionClauseRollout", "saveClauseCorrections", "crossBookDbEnglish"].includes(noteKey), "unsupported annotation owner");
+  assert.equal(Boolean(input.correction), ["actionClauseCorrections", "actionClauseRollout", "saveClauseCorrections", "crossBookDbEnglish"].includes(noteKey), "correction requires its fixed owner");
+  assert.equal(Boolean(input.summaries), noteKey === "crossBookDbEnglish", "unsupported summary owner");
   if (input.correction) assert.equal(input.correction.before.length, rows.length, "predecessor scope differs");
   const scIds = new Set((db.prepare(`SELECT legacySpellId AS id FROM SpellContent WHERE sourceRulebookId=86
     UNION SELECT spellId AS id FROM I18nSpellText WHERE rulebookId=86`).all() as {id: number}[]).map(r => r.id));
@@ -117,6 +126,17 @@ function inspectOverlay(db: Database.Database, input: AcceptedOverlayInput) {
     assert.deepEqual(note, acceptedNote, "missing accepted build note");
     requireAcceptedOverlayAfterRows(db, input);
   }
+  if (input.summaries) {
+    const ids = new Set<string>();
+    for (const {before, after} of input.summaries) {
+      assert(!ids.has(before.id) && !scIds.has(before.spellId) && before.rulebookId !== 86);
+      ids.add(before.id);
+      const row = db.prepare("SELECT * FROM I18nSpellSummaryText WHERE id=?").get(before.id) as Row;
+      assert(row && typeof row.updatedAt === "string" && Number.isFinite(Date.parse(row.updatedAt)));
+      const expected = state === "before" ? before : {...before, ...after, updatedAt: row.updatedAt};
+      assert(isDeepStrictEqual(row, expected), "selected summary or source drift");
+    }
+  }
   return {state, buildId: build.id as string, meta, nextMeta: {...meta,
     overlays: {...meta.overlays, [noteKey]: acceptedNote}}};
 }
@@ -134,6 +154,10 @@ function protectedState(db: Database.Database, input: AcceptedOverlayInput) {
   const tables = schema.filter(r => r.type === "table" && !searchShadows.has(r.name)).map(({name}) => {
     let values = db.prepare(`SELECT * FROM ${quote(name)}`).safeIntegers().all() as Row[];
     if (name === "I18nSpellText") values = values.filter(r => !(r.lang === "zh" && r.variant === "effective" && rows.some(row => BigInt(row.spellId) === r.spellId)));
+    if (name === "I18nSpellSummaryText" && input.summaries) {
+      const owned = new Set(input.summaries.map(s => s.before.id));
+      values = values.filter(r => !owned.has(r.id));
+    }
     if (name === "RulesContentBuild") values = values.map(r => {
       const meta = JSON.parse(r.buildMetaJson);
       if (meta.overlays?.[noteKey]) {
@@ -152,7 +176,8 @@ export type AcceptedOverlayResult = {
   overlay: "not-attempted" | "committed" | "no-op" | "failed";
   search: "not-attempted" | "committed" | "no-op" | "failed";
   searchCheck?: ContentSearchStepResult;
-  scope?: {targets: number; rulebookIds: number[]; acceptedNames: number; acceptedBodies: number; acceptedClauses?: number};
+  scope?: {targets: number; rulebookIds: number[]; acceptedNames: number; acceptedBodies: number; acceptedClauses?: number;
+    acceptedSummaries?: {en: number; zh: number}};
 };
 export class AcceptedOverlayError extends Error {
   constructor(public readonly stage: "preflight" | "overlay" | "search" | "final-check" | "report",
@@ -180,7 +205,13 @@ export function acceptedOverlay(db: Database.Database, authenticate: () => Accep
       const {rows, input, plan} = inspectTarget();
       // Schema + FTS integrity and actual source validity before the first write.
       const search = contentSearchStep(db);
+      if (input.summaries && plan.state === "before") assert.equal(search.state, "current", "stale predecessor search");
       const source = readContentSearchSource(db);
+      for (const {before, after} of input.summaries ?? []) {
+        const row = source.summaries.find(s => s.spellId === before.spellId && s.lang === before.lang && s.variant === before.variant);
+        assert(row, "missing summary projection");
+        row.summaryText = after.summaryText;
+      }
       source.texts = source.texts.filter(r => !(r.lang === "zh" && r.variant === "effective" && rows.some(row => row.spellId === r.spellId)));
       source.texts.push(...rows.map(r => ({spellId: r.spellId, lang: "zh", variant: "effective", name: r.name, descriptionText: r.descriptionText})));
       requireContentSearchSource(source);
@@ -188,11 +219,15 @@ export function acceptedOverlay(db: Database.Database, authenticate: () => Accep
     };
     const initial = db.transaction(inspect)();
     report.state = initial.plan.state;
-    report.scope = {targets: initial.rows.length,
-      rulebookIds: [...new Set(initial.rows.map(r => r.rulebookId))].sort((a,b) => a-b),
+    const summaries = initial.input.summaries;
+    const fields = [...initial.rows, ...(summaries ?? []).map(s => s.before)];
+    report.scope = {targets: new Set(fields.map(r => r.spellId)).size,
+      rulebookIds: [...new Set(fields.map(r => r.rulebookId))].sort((a,b) => a-b),
+      ...(summaries ? {acceptedSummaries: {en: summaries.filter(s => s.before.lang === "en").length,
+        zh: summaries.filter(s => s.before.lang === "zh").length}} : {}),
       acceptedNames: initial.input.correction ? 0 : initial.rows.filter(r => r.nameProvenanceJson && JSON.parse(r.nameProvenanceJson).review?.kind === "DB-English").length,
-      acceptedBodies: initial.rows.filter(r => JSON.parse(r.bodyProvenanceJson).review?.kind === "DB-English").length,
-      ...(initial.input.correction ? {acceptedClauses:initial.rows.reduce((n,r)=>n+JSON.parse(r.bodyProvenanceJson).evidence.proposalIds.length,0)} : {})};
+      acceptedBodies: summaries ? initial.rows.length : initial.rows.filter(r => JSON.parse(r.bodyProvenanceJson).review?.kind === "DB-English").length,
+      ...(initial.input.correction && !summaries ? {acceptedClauses:initial.rows.reduce((n,r)=>n+JSON.parse(r.bodyProvenanceJson).evidence.proposalIds.length,0)} : {})};
     report.searchCheck = initial.search;
     if (mode === "check") {
       report.complete = initial.plan.state === "after" && initial.search.state === "current";
@@ -208,12 +243,20 @@ export function acceptedOverlay(db: Database.Database, authenticate: () => Accep
       assert(!db.readonly, "apply requires writable content");
       const protectedBefore = protectedState(db, current.input);
       applyOverlayRows(db, current.rows, false, () => {
+        if (current.input.summaries) {
+          const update = db.prepare(`UPDATE I18nSpellSummaryText SET summaryText=@summaryText, sourceKey=@sourceKey,
+            sourceName=@sourceName, sourceKind=@sourceKind, updatedAt=CURRENT_TIMESTAMP WHERE id=@id`);
+          for (const {before, after} of current.input.summaries) {
+            assert.equal(update.run({id: before.id, ...after}).changes, 1);
+          }
+        }
         db.prepare("UPDATE RulesContentBuild SET buildMetaJson=? WHERE id=?")
           .run(JSON.stringify(current.plan.nextMeta), current.plan.buildId);
         fault("inside-overlay");
         const next = inspect();
         assert.equal(next.plan.state, "after");
         assert.deepEqual(next.rows, current.rows, "accepted inputs changed during transaction");
+        assert(isDeepStrictEqual(next.input.summaries, current.input.summaries), "accepted summaries changed during transaction");
         assert(isDeepStrictEqual(protectedState(db, current.input), protectedBefore), "overlay changed protected rows/schema");
       });
       return true;

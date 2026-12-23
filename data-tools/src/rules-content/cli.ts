@@ -302,9 +302,6 @@ function readLegacyInput(
   limit: number | null,
   requirePublicationMetadata = false,
 ) {
-  const limitClause = limit ? "LIMIT ?" : "";
-  const limitArgs = limit ? [limit] : [];
-
   const rulebookPublicationMetadata = readRulebookPublicationRowsById(
     requirePublicationMetadata,
   );
@@ -371,6 +368,11 @@ function readLegacyInput(
     };
   });
 
+  return {rulebooks, ...readLegacySpells(db, limit)} satisfies LegacyRulesContentInput;
+}
+
+/** Reuse the generator's joins for bounded, readonly target verification. */
+export function readLegacySpells(db: Database.Database, limit: number | null, ids?: number[]) {
   const spells = db
     .prepare(
       `
@@ -413,11 +415,12 @@ function readLegacyInput(
       FROM dnd_spell s
       JOIN dnd_spellschool school ON school.id = s.school_id
       LEFT JOIN dnd_spellsubschool subschool ON subschool.id = s.sub_school_id
+      ${ids ? `WHERE s.id IN (${placeholders(ids)})` : ""}
       ORDER BY s.id
-      ${limitClause}
+      ${limit ? "LIMIT ?" : ""}
     `,
     )
-    .all(...limitArgs)
+    .all(...(ids ?? []), ...(limit ? [limit] : []))
     .map((row) => coerceSpellRow(row as Record<string, unknown>));
 
   const spellIds = spells.map((spell) => spell.id);
@@ -500,11 +503,10 @@ function readLegacyInput(
           .all(...spellIds) as LegacyListEntryRow[]);
 
   return {
-    rulebooks,
     spells,
     descriptors,
     listEntries: [...classEntries, ...domainEntries],
-  } satisfies LegacyRulesContentInput;
+  };
 }
 
 function readLegacySourceTotals(db: Database.Database): RulesContentSourceTotals {

@@ -26,6 +26,10 @@ The fixed [saving clause operation](save-corrections.md) consumes independently
 accepted #641/#643 clauses after completed #629 and #637. Its readonly preflight,
 authority boundaries and recovery contract remain with that owner.
 
+The [cross-book corrections](cross-book-corrections.md) follow the completed
+saving corrections. This fixed owner applies only the accepted whole bodies and
+selected summaries from #730 and recovers their derived search.
+
 ## Source Of Truth
 
 For resumed dice Chinese QA, the matched database English name/body and mechanics
