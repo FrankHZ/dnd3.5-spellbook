@@ -229,20 +229,29 @@ By default, it writes the v1.0 API-only origin config:
 - `/health` proxies to Express
 - all other paths return `404`
 
-Apply after syncing scripts:
+Ordinary backend releases do not require a site rewrite. On every site apply,
+set `SPELLBOOK_NGINX_REPORT_PROXY` explicitly. Missing, empty or unknown values
+stop before changing files. Keep the same TLS, site and proxy settings on
+reapply. Use an upstream origin without a URI or trailing slash because the
+report location uses a regular expression.
+
+- `direct` uses the connecting peer. Use this for a direct HTTP origin after
+  syncing scripts.
 
 ```bash
-ssh remote "chmod 755 ~/apply-nginx-site.sh && ~/apply-nginx-site.sh"
+ssh remote "chmod 755 ~/apply-nginx-site.sh && SPELLBOOK_NGINX_REPORT_PROXY=direct ~/apply-nginx-site.sh"
 ```
 
-For Cloudflare Full (strict), configure a valid certificate on the backend host,
+For a Cloudflare-proxied host use `cloudflare` with Nginx's
+[HTTP real IP module](https://nginx.org/en/docs/http/ngx_http_realip_module.html).
+For Full (strict), configure a valid certificate on the backend host,
 then apply the API config with SSL enabled. The current production host uses
 Let's Encrypt with a webroot challenge directory under `/var/www/certbot`.
 
 ```bash
 ssh remote "sudo mkdir -p /var/www/certbot && sudo chown -R www-data:www-data /var/www/certbot"
 ssh remote "sudo certbot certonly --webroot -w /var/www/certbot -d api.d20spellcodex.com --agree-tos --non-interactive --register-unsafely-without-email --keep-until-expiring"
-ssh remote "SPELLBOOK_NGINX_ENABLE_SSL=true SPELLBOOK_NGINX_SSL_CERTIFICATE=/etc/letsencrypt/live/api.d20spellcodex.com/fullchain.pem SPELLBOOK_NGINX_SSL_CERTIFICATE_KEY=/etc/letsencrypt/live/api.d20spellcodex.com/privkey.pem ~/apply-nginx-site.sh"
+ssh remote "SPELLBOOK_NGINX_REPORT_PROXY=cloudflare SPELLBOOK_NGINX_ENABLE_SSL=true SPELLBOOK_NGINX_SSL_CERTIFICATE=/etc/letsencrypt/live/api.d20spellcodex.com/fullchain.pem SPELLBOOK_NGINX_SSL_CERTIFICATE_KEY=/etc/letsencrypt/live/api.d20spellcodex.com/privkey.pem ~/apply-nginx-site.sh"
 ```
 
 When `SPELLBOOK_NGINX_ENABLE_SSL=true` in `api-only` mode, the helper keeps an
@@ -254,8 +263,36 @@ API traffic. Set `SPELLBOOK_ACME_CHALLENGE_ROOT` only if the webroot is not
 Use the legacy single-origin static web/API config only as an explicit fallback:
 
 ```bash
-ssh remote "SPELLBOOK_NGINX_MODE=single-origin SPELLBOOK_SERVER_NAME=_ SPELLBOOK_FRONTEND_ROOT=/var/www/spellbook SPELLBOOK_API_UPSTREAM=http://127.0.0.1:3000 ~/apply-nginx-site.sh"
+ssh remote "SPELLBOOK_NGINX_REPORT_PROXY=direct SPELLBOOK_NGINX_MODE=single-origin SPELLBOOK_SERVER_NAME=_ SPELLBOOK_FRONTEND_ROOT=/var/www/spellbook SPELLBOOK_API_UPSTREAM=http://127.0.0.1:3000 ~/apply-nginx-site.sh"
 ```
+
+### Report proxy checks
+
+Both modes disable access logging for `/api/spell-reports`, including case
+variants, trailing slashes and the HTTP redirect. Only the report proxy in
+`cloudflare` mode accepts `CF-Connecting-IP` from listed peers. Other peers
+and missing headers retain the socket address. Nginx overwrites `X-Real-IP`
+with `$remote_addr`. Check the effective configuration privately with
+`sudo nginx -T` for conflicting global real IP directives, inherited proxy
+settings and extra logging. Keep the API bound to loopback.
+
+Before applying and whenever Cloudflare changes its ranges, compare the
+script's `write_cloudflare_real_ip` list with the official [IPv4](https://www.cloudflare.com/ips-v4)
+and [IPv6](https://www.cloudflare.com/ips-v6) lists. If either differs, review
+additions and removals together, update the script and test expectations,
+run `node --test scripts/deployment-scripts.test.mjs`, sync the reviewed script
+and reapply with the same options. Stop if the lists cannot be verified.
+The script embeds both lists for offline generation and single-file sync.
+
+In staging use a synthetic upstream and temporary test-only trusted peer.
+Check that a trusted request forwards the supplied visitor address and that
+an untrusted request with forged forwarding headers forwards its peer address.
+Verify report requests leave no access log entries while ordinary API and
+health requests still log normally. Keep test peers out of deployed lists.
+For manual rollback restore the saved site backup to the original available
+path, check the enabled link and run `sudo nginx -t && sudo systemctl reload nginx`.
+On first install remove the new link and restore the prior default if needed.
+Recheck report protection before reopening traffic.
 
 ## Host Placeholder
 
@@ -505,8 +542,8 @@ after first use. Replays return 409 even after an uncertain write or a rate
 window change. Expired entries are pruned on the next eligible request.
 Restarting clears this protection. A fresh challenge can submit a new report.
 Only loopback Nginx may supply the overwritten `X-Real-IP`.
-Behind Cloudflare the address can be shared across users unless Nginx restores
-visitor addresses from trusted proxies. Verify this before activation.
+Complete the [report proxy checks](#report-proxy-checks) before activation.
+Using direct mode behind Cloudflare can share a limit across visitors.
 Do not log request bodies or verification headers at the proxy. Reports
 accept up to 2,000 UTF-16 code units of text and 24 KiB of JSON.
 

@@ -236,44 +236,16 @@ sudo chmod 600 /etc/default/spellbook-api
 
 ## 12. Configure Nginx
 
-The tracked apply script writes the v1.0 API-only site config, tests it, and
-reloads Nginx:
+Choose the report proxy on every apply. For a direct HTTP origin, run
 
 ```bash
-~/apply-nginx-site.sh
+SPELLBOOK_NGINX_REPORT_PROXY=direct ~/apply-nginx-site.sh
 ```
 
-The generated config is:
-
-```nginx
-server {
-    listen 80;
-    server_name api.d20spellcodex.com;
-
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options SAMEORIGIN always;
-    add_header Referrer-Policy strict-origin-when-cross-origin always;
-
-    location /api/ {
-        proxy_pass http://127.0.0.1:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }
-
-    location = /health {
-        proxy_pass http://127.0.0.1:3000;
-    }
-
-    location / {
-        return 404;
-    }
-}
-```
+For a proxied Cloudflare origin use `SPELLBOOK_NGINX_REPORT_PROXY=cloudflare`
+with the site's TLS settings. Follow the [site commands and report proxy checks](deployment.md#nginx-site-config)
+before applying or reapplying. The script tests and reloads the site. Ordinary
+backend releases do not need this step.
 
 For Cloudflare Full (strict), configure a valid certificate and run the helper
 with `SPELLBOOK_NGINX_ENABLE_SSL=true` plus certificate/key paths. The current
