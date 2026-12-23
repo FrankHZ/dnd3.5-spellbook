@@ -495,6 +495,23 @@
   background: color-mix(in oklch, oklch(0.84 0.1 82) 30%, var(--card));
 }
 
+.app-row-trailing-action {
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+
+@media (min-width: 40rem) and (hover: hover) and (pointer: fine) {
+  .app-row-trailing-action {
+    opacity: 0;
+  }
+
+  .group:hover .app-row-trailing-action,
+  .group:focus-within .app-row-trailing-action,
+  .app-row-trailing-action:focus-visible {
+    opacity: 1;
+  }
+}
+
 .app-source-badge {
   border-color: color-mix(in oklch, var(--app-binding) 18%, transparent);
   background: color-mix(in oklch, var(--app-binding-soft) 72%, transparent);

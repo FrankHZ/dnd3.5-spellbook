@@ -171,7 +171,7 @@ export function PreparedEntryEditDialog({
           type="button"
           size="icon-xs"
           variant="ghost"
-          className="shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:text-foreground"
+          className="app-row-trailing-action shrink-0 text-muted-foreground hover:text-foreground"
           onClick={(e) => {
             e.stopPropagation();
             openDialog();

@@ -26,7 +26,7 @@ import { DEFAULT_PREPARED_ROW_MIN_HEIGHT } from "./prepared-layout";
 import { summarizePreparedEntry } from "./prepared-entry-summary";
 
 const TRAILING_ACTION_BUTTON_CLASS =
-  "shrink-0 text-muted-foreground opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 hover:text-foreground";
+  "app-row-trailing-action shrink-0 text-muted-foreground hover:text-foreground";
 const TRAILING_ICON_CLASS = "h-3 w-3";
 const INFO_ICON_SLOT_CLASS =
   "inline-flex shrink-0 items-center gap-0.5 text-muted-foreground";
@@ -139,7 +139,11 @@ export function PreparedTableCell({
       onKeyDown={
         isToggleInteractive
           ? (e) => {
-              if (e.key === "Enter" || e.key === " ") onToggle();
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onToggle();
+              }
             }
           : undefined
       }

@@ -101,4 +101,38 @@ describe("PreparedTable", () => {
     expect(html).toContain("Level 3");
     expect(html).toContain("Level 9");
   });
+
+  it("uses pointer-aware visibility for trailing actions in both normal and edit modes", () => {
+    const normalHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        {},
+        createElement(PreparedTable, {
+          bookId: "prepared",
+          columns,
+          byId,
+          mode: "normal",
+          showEmptyLevels: false,
+        }),
+      ),
+    );
+    const editHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        {},
+        createElement(PreparedTable, {
+          bookId: "prepared",
+          columns,
+          byId,
+          mode: "edit",
+          showEmptyLevels: false,
+        }),
+      ),
+    );
+
+    expect(normalHtml).toContain("app-row-trailing-action");
+    expect(normalHtml).not.toContain("sm:opacity-0");
+    expect(editHtml).toContain("app-row-trailing-action");
+    expect(editHtml).not.toContain("opacity-0");
+  });
 });

@@ -123,9 +123,11 @@ export function PreparedClassAndDomainSidebar({
 
         {!collapsed && (
           <Card id={sidebarId} className="app-side-card">
-            <CardHeader className="app-side-card-header">
-              <CardTitle>{t("prepared.sidebar.title")}</CardTitle>
-              <CardDescription>
+            <CardHeader className="app-side-card-header gap-1 py-2.5">
+              <CardTitle className="text-sm font-semibold">
+                {t("prepared.sidebar.title")}
+              </CardTitle>
+              <CardDescription className="text-xs leading-4">
                 {t("prepared.sidebar.description")}
               </CardDescription>
               <CardAction>
@@ -133,7 +135,7 @@ export function PreparedClassAndDomainSidebar({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8 shrink-0"
+                  className="size-7 shrink-0"
                   aria-label={t("prepared.sidebar.hide")}
                   aria-expanded={true}
                   aria-controls={sidebarId}
