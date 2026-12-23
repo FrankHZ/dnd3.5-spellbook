@@ -13,7 +13,9 @@
    [checkout checks](../AGENTS.md#worktree-reuse-and-cleanup). Privately give
    the implementer the issue, workspace/base, write limits, evidence needed
    and authorized return route. Use the current chat or subagent return where
-   appropriate. Keep public evidence sanitized, including screenshots.
+   appropriate. For independent Codex chats, follow
+   [project dispatch](#independent-codex-chat-dispatch). Keep public evidence
+   sanitized, including screenshots.
 3. **Recover in place.** On interruption or an approval block, check the
    existing task, branch, PR, processes and effective permissions before
    retrying. Silence alone does not justify redispatch. Preserve partial
@@ -42,6 +44,27 @@
    frontend, verify existing authorization covers that effect. Verify
    release status separately. Backend deployment and DB writes each require explicit scope
    and authorization.
+
+## Independent Codex Chat Dispatch
+
+1. Find the main-gate chat in `list_threads` and match its project ID and host
+   in `list_projects`. Use that project unless the user explicitly specifies
+   another destination. If the destination or host is missing or ambiguous,
+   report the blocker and pause dispatch. Never fall back to a projectless chat.
+2. Call `create_thread` with `target.type = project` and the verified
+   `target.projectId`. When reusing a checkout, set `target.environment.type = local`
+   and give the implementer its absolute path and base in the private task
+   prompt. The implementer checks the Git root, branch, base and write access
+   before editing. Keep checkout paths out of `projectless.directoryName`.
+3. After creation and on resumption, verify the chat's project ID and host with
+   `list_threads`. Use `read_thread` or run metadata to verify the actual model
+   and reasoning effort per the [model rules](../AGENTS.md#model-and-reasoning-selection).
+   A matching `cwd` alone leaves project membership unverified. If the chat is
+   misplaced, pass its existing thread ID and host with the verified destination
+   project ID to `move_thread_to_project` when permitted. Confirm membership again
+   with `list_threads`. The move leaves the working directory and permissions
+   unchanged. Report any correction or verification you cannot complete, and keep
+   routing IDs and machine paths in the private handoff.
 
 ## UI Review
 
