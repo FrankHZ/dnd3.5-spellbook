@@ -675,11 +675,100 @@ function prepareNginxHarness() {
   return { harness, available, enabled };
 }
 
+for (const mode of ["api-only", "single-origin"]) {
+  test("apply-nginx-site isolates report logging and proxy trust in " + mode, () => {
+    const { harness, available, enabled } = prepareNginxHarness();
+    const site = join(available, "spellbook");
+    const apply = (proxy) => runScript("docs/deployment-scripts/apply-nginx-site.sh", {
+      ...harness.env,
+      SPELLBOOK_NGINX_SITES_AVAILABLE_DIR: toBashPath(available),
+      SPELLBOOK_NGINX_SITES_ENABLED_DIR: toBashPath(enabled),
+      SPELLBOOK_NGINX_MODE: mode,
+      SPELLBOOK_NGINX_REPORT_PROXY: proxy,
+      SPELLBOOK_NGINX_ENABLE_SSL: "true",
+      SPELLBOOK_NGINX_SSL_CERTIFICATE: "/example/fullchain.pem",
+      SPELLBOOK_NGINX_SSL_CERTIFICATE_KEY: "/example/key.pem",
+    });
+    try {
+      rmSync(site);
+      rmSync(join(enabled, "spellbook"));
+      const first = apply("cloudflare");
+      assert.equal(first.status, 0, first.stdout + first.stderr);
+      assert.ok(existsSync(join(enabled, "spellbook")));
+      const config = readFileSync(site, "utf8");
+      const reports = [...config.matchAll(/location ~\* (\^\/api\/spell-reports\S+) \{([^}]+)\}/gu)];
+      assert.equal(reports.length, mode === "api-only" ? 2 : 1);
+      assert.equal(config.match(/access_log off;/gu)?.length, reports.length);
+      for (const [, pattern, body] of reports) {
+        const route = new RegExp(pattern, "i");
+        for (const path of ["/api/spell-reports", "/API/Spell-Reports/", "/api/spell-reports//"]) {
+          assert.ok(route.test(path));
+        }
+        for (const path of ["/api/spell-reportsx", "/api/spell-reports/more", "/health"]) {
+          assert.ok(!route.test(path));
+        }
+        assert.match(body, /access_log off;/u);
+      }
+      if (mode === "api-only") {
+        assert.match(reports[0][2], /return 301 https:\/\/\$host\$request_uri;/u);
+        assert.ok(config.includes("location ^~ /.well-known/acme-challenge/"));
+      } else {
+        assert.ok(config.includes("try_files $uri $uri/ /index.html;"));
+      }
+      const report = reports.at(-1)[2];
+      const api = config.match(/location \/api\/ \{([^}]+)\}/u)[1];
+      assert.ok(report.endsWith(api.trimStart()));
+      assert.ok(api.includes("proxy_set_header X-Real-IP $remote_addr;"));
+      assert.ok(config.includes("location = /health {"));
+      const trust = [...config.matchAll(/set_real_ip_from (\S+);/gu)].map((m) => m[1]);
+      assert.deepEqual(trust, [
+        "173.245.48.0/20",
+        "103.21.244.0/22",
+        "103.22.200.0/22",
+        "103.31.4.0/22",
+        "141.101.64.0/18",
+        "108.162.192.0/18",
+        "190.93.240.0/20",
+        "188.114.96.0/20",
+        "197.234.240.0/22",
+        "198.41.128.0/17",
+        "162.158.0.0/15",
+        "104.16.0.0/13",
+        "104.24.0.0/14",
+        "172.64.0.0/13",
+        "131.0.72.0/22",
+        "2400:cb00::/32",
+        "2606:4700::/32",
+        "2803:f800::/32",
+        "2405:b500::/32",
+        "2405:8100::/32",
+        "2a06:98c0::/29",
+        "2c0f:f248::/32",
+      ]);
+      assert.ok(trust.every((cidr) => report.includes("set_real_ip_from " + cidr + ";")));
+      assert.ok(report.includes("real_ip_header CF-Connecting-IP;"));
+      assert.equal(config.match(/real_ip_header/gu)?.length, 1);
+
+      for (const proxy of ["cloudflare", undefined, "", "unknown"]) {
+        const result = apply(proxy);
+        assert.equal(result.status, proxy === "cloudflare" ? 0 : 1, result.stdout + result.stderr);
+        assert.equal(readFileSync(site, "utf8"), config);
+      }
+      const direct = apply("direct");
+      assert.equal(direct.status, 0, direct.stdout + direct.stderr);
+      assert.equal(readFileSync(site, "utf8"), config.replace(/^    (?:set_real_ip_from|real_ip_header) .+\n/gmu, ""));
+    } finally {
+      harness.cleanup();
+    }
+  });
+}
+
 test("apply-nginx-site restores the prior site when candidate validation fails", () => {
   const { harness, available, enabled } = prepareNginxHarness();
   try {
     const result = runScript("docs/deployment-scripts/apply-nginx-site.sh", {
       ...harness.env,
+      SPELLBOOK_NGINX_REPORT_PROXY: "cloudflare",
       SPELLBOOK_NGINX_SITES_AVAILABLE_DIR: toBashPath(available),
       SPELLBOOK_NGINX_SITES_ENABLED_DIR: toBashPath(enabled),
       FAKE_NGINX_FAILS: "1",
@@ -703,6 +792,7 @@ test("apply-nginx-site restores and reloads the prior site when candidate reload
   try {
     const result = runScript("docs/deployment-scripts/apply-nginx-site.sh", {
       ...harness.env,
+      SPELLBOOK_NGINX_REPORT_PROXY: "cloudflare",
       SPELLBOOK_NGINX_SITES_AVAILABLE_DIR: toBashPath(available),
       SPELLBOOK_NGINX_SITES_ENABLED_DIR: toBashPath(enabled),
       FAKE_SYSTEMCTL_RELOAD_FAILS: "1",

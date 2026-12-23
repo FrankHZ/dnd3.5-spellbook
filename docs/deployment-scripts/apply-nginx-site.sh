@@ -16,7 +16,16 @@ SSL_CERTIFICATE="${SPELLBOOK_NGINX_SSL_CERTIFICATE:-}"
 SSL_CERTIFICATE_KEY="${SPELLBOOK_NGINX_SSL_CERTIFICATE_KEY:-}"
 ACME_CHALLENGE_ROOT="${SPELLBOOK_ACME_CHALLENGE_ROOT:-/var/www/certbot}"
 
-echo "==> Apply Nginx site config: $SITE_NAME ($NGINX_MODE)"
+REPORT_PROXY="${SPELLBOOK_NGINX_REPORT_PROXY:-}"
+case "$REPORT_PROXY" in
+  direct|cloudflare) ;;
+  *)
+    echo "Set SPELLBOOK_NGINX_REPORT_PROXY to direct or cloudflare on every apply" >&2
+    exit 1
+    ;;
+esac
+
+echo "==> Apply Nginx site config: $SITE_NAME ($NGINX_MODE, report proxy: $REPORT_PROXY)"
 
 tmp="$(mktemp)"
 backup=""
@@ -126,9 +135,8 @@ write_acme_challenge_location() {
 EOF
 }
 
-write_api_proxy_locations() {
+write_api_proxy_directives() {
   cat <<EOF
-  location /api/ {
     proxy_pass $API_UPSTREAM;
     proxy_http_version 1.1;
     proxy_set_header Host \$host;
@@ -137,6 +145,58 @@ write_api_proxy_locations() {
     proxy_set_header X-Forwarded-Proto \$scheme;
     proxy_set_header Upgrade \$http_upgrade;
     proxy_set_header Connection "upgrade";
+EOF
+}
+
+# Snapshot from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6.
+# Refresh both lists together before syncing this standalone script.
+write_cloudflare_real_ip() {
+  cat <<EOF
+    set_real_ip_from 173.245.48.0/20;
+    set_real_ip_from 103.21.244.0/22;
+    set_real_ip_from 103.22.200.0/22;
+    set_real_ip_from 103.31.4.0/22;
+    set_real_ip_from 141.101.64.0/18;
+    set_real_ip_from 108.162.192.0/18;
+    set_real_ip_from 190.93.240.0/20;
+    set_real_ip_from 188.114.96.0/20;
+    set_real_ip_from 197.234.240.0/22;
+    set_real_ip_from 198.41.128.0/17;
+    set_real_ip_from 162.158.0.0/15;
+    set_real_ip_from 104.16.0.0/13;
+    set_real_ip_from 104.24.0.0/14;
+    set_real_ip_from 172.64.0.0/13;
+    set_real_ip_from 131.0.72.0/22;
+    set_real_ip_from 2400:cb00::/32;
+    set_real_ip_from 2606:4700::/32;
+    set_real_ip_from 2803:f800::/32;
+    set_real_ip_from 2405:b500::/32;
+    set_real_ip_from 2405:8100::/32;
+    set_real_ip_from 2a06:98c0::/29;
+    set_real_ip_from 2c0f:f248::/32;
+    real_ip_header CF-Connecting-IP;
+EOF
+}
+
+# Express mounts a router with POST /, accepting up to two trailing slashes.
+REPORT_LOCATION='location ~* ^/api/spell-reports/?/?$'
+
+write_api_proxy_locations() {
+  cat <<EOF
+  $REPORT_LOCATION {
+    access_log off;
+EOF
+  if [ "$REPORT_PROXY" = "cloudflare" ]; then
+    write_cloudflare_real_ip
+  fi
+  write_api_proxy_directives
+  cat <<EOF
+  }
+
+  location /api/ {
+EOF
+  write_api_proxy_directives
+  cat <<EOF
   }
 
   location = /health {
@@ -166,6 +226,11 @@ EOF
 EOF
         write_acme_challenge_location
         cat <<EOF
+
+  $REPORT_LOCATION {
+    access_log off;
+    return 301 https://\$host\$request_uri;
+  }
 
   location / {
     return 301 https://\$host\$request_uri;
