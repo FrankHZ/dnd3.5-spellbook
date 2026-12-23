@@ -4,6 +4,7 @@ import type { SpellSearchMode } from "@dnd/contracts";
 import { Menu, SearchIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
+  Link,
   NavLink,
   useLocation,
   useNavigate,
@@ -182,7 +183,7 @@ function TopBarNav() {
         {items.map((item) => (
           <NavigationMenuItem key={item.to}>
             <NavigationMenuLink asChild active={item.active}>
-              <NavLink
+              <Link
                 to={item.to}
                 className={cn(
                   "rounded-md px-2.5 py-2 whitespace-nowrap",
@@ -192,7 +193,7 @@ function TopBarNav() {
                 )}
               >
                 {item.label}
-              </NavLink>
+              </Link>
             </NavigationMenuLink>
           </NavigationMenuItem>
         ))}
@@ -225,8 +226,9 @@ function MobileNavMenu() {
         <div className="flex flex-col gap-1.5 p-4">
           {items.map((item) => (
             <SheetClose asChild key={item.to}>
-              <NavLink
+              <Link
                 to={item.to}
+                aria-current={item.active ? "page" : undefined}
                 className={cn(
                   "rounded-md px-3 py-2 text-sm transition-colors",
                   item.active
@@ -235,7 +237,7 @@ function MobileNavMenu() {
                 )}
               >
                 {item.label}
-              </NavLink>
+              </Link>
             </SheetClose>
           ))}
           <div className="pt-2 md:hidden">
