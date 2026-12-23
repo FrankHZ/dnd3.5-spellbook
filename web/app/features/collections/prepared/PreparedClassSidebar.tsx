@@ -113,12 +113,12 @@ export function PreparedClassAndDomainSidebar({
   return (
     <aside
       className={cn(
-        "w-full shrink-0 self-start transition-[width]",
+        "w-full shrink-0 self-start transition-[width] lg:sticky lg:top-[var(--app-sticky-top-offset)]",
         collapsed ? "lg:w-11" : "lg:w-[320px]",
         className,
       )}
     >
-      <div className="lg:sticky lg:top-3">
+      <div>
         {collapsed && (
           <div className="app-side-card-collapsed lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
             <Button

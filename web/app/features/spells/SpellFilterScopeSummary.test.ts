@@ -80,4 +80,24 @@ describe("buildSpellFilterScopeSummaryItems", () => {
     expect(anyLevel).toBeUndefined();
     expect(concreteLevel).toMatchObject({ value: "3", isActive: true });
   });
+
+  it("displays resolved class and domain names for small selections and compacts larger ones", () => {
+    const items = buildSpellFilterScopeSummaryItems({
+      classCount: 1,
+      classLabels: ["Wizard"],
+      domainCount: 3,
+      domainLabels: ["Fire", "Sun", "War"],
+      level: 3,
+      rulebookCount: 2,
+      nullLevelMode: "required",
+      t,
+    });
+
+    expect(items.map((item) => [item.key, item.value])).toEqual([
+      ["classes", "Wizard"],
+      ["domains", "Fire, Sun +1"],
+      ["level", "3"],
+      ["rulebooks", "2"],
+    ]);
+  });
 });

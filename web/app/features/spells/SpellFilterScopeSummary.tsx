@@ -10,7 +10,9 @@ type SpellFilterScopeSummaryTranslate = (
 
 type SpellFilterScopeSummaryProps = {
   classCount: number;
+  classLabels?: string[];
   domainCount: number;
+  domainLabels?: string[];
   level: number | "all" | null;
   rulebookCount: number;
   taxonomyFilterCount?: number;
@@ -18,6 +20,17 @@ type SpellFilterScopeSummaryProps = {
   mechanicFilterCount?: number;
   nullLevelMode: "any" | "required";
 };
+
+function formatNamedScopeValue(count: number, labels?: string[]) {
+  const clean = (labels ?? []).map((item) => item.trim()).filter(Boolean);
+  if (clean.length === 0) return String(count);
+  if (clean.length <= 2 && clean.length === count) {
+    return clean.join(", ");
+  }
+  const shown = clean.slice(0, 2);
+  const remaining = count - shown.length;
+  return remaining > 0 ? `${shown.join(", ")} +${remaining}` : shown.join(", ");
+}
 
 type SpellFilterScopeSummaryItem = {
   key:
@@ -35,7 +48,9 @@ type SpellFilterScopeSummaryItem = {
 
 export function buildSpellFilterScopeSummaryItems({
   classCount,
+  classLabels,
   domainCount,
+  domainLabels,
   level,
   rulebookCount,
   taxonomyFilterCount = 0,
@@ -51,7 +66,7 @@ export function buildSpellFilterScopeSummaryItems({
     items.push({
       key: "classes",
       label: t("labels.classes", { ns: "spell-scope" }),
-      value: String(classCount),
+      value: formatNamedScopeValue(classCount, classLabels),
       isActive: true,
     });
   }
@@ -60,7 +75,7 @@ export function buildSpellFilterScopeSummaryItems({
     items.push({
       key: "domains",
       label: t("labels.domains", { ns: "spell-scope" }),
-      value: String(domainCount),
+      value: formatNamedScopeValue(domainCount, domainLabels),
       isActive: true,
     });
   }
@@ -115,7 +130,9 @@ export function buildSpellFilterScopeSummaryItems({
 
 export function SpellFilterScopeSummary({
   classCount,
+  classLabels,
   domainCount,
+  domainLabels,
   level,
   rulebookCount,
   taxonomyFilterCount = 0,
@@ -126,7 +143,9 @@ export function SpellFilterScopeSummary({
   const { t } = useTranslation("spell-scope");
   const summaryItems = buildSpellFilterScopeSummaryItems({
     classCount,
+    classLabels,
     domainCount,
+    domainLabels,
     level,
     rulebookCount,
     taxonomyFilterCount,

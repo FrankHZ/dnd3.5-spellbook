@@ -14,23 +14,23 @@ export default function DescriptionSection({
 
   const content = description.html ? (
     <div
-      className="prose prose-sm max-w-none leading-6 prose-p:my-3 prose-ul:my-3 prose-li:my-1 [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:[font-family:inherit]"
+      className="app-spell-prose max-w-none"
       dangerouslySetInnerHTML={{ __html: safeHtml }}
     />
   ) : (
-    <pre className="whitespace-pre-wrap text-sm leading-6 [font-family:inherit]">
+    <pre className="app-spell-prose whitespace-pre-wrap [font-family:inherit]">
       {description.text ?? "—"}
     </pre>
   );
 
   return (
-    <section className="app-reading-surface rounded-md border bg-card px-4 py-5 shadow-xs sm:px-5">
+    <section className="app-reading-surface rounded-md border bg-card px-4 py-5 shadow-xs sm:px-6">
+      {content}
       {description.sourceKey && (
-        <div className="mb-4 border-b pb-2 font-mono text-xs text-muted-foreground">
+        <div className="mt-5 border-t border-border/60 pt-2.5 font-mono text-[11px] text-muted-foreground/80">
           {description.sourceKey}
         </div>
       )}
-      {content}
     </section>
   );
 }

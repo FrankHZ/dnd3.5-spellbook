@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { getApiErrorDisplayMessage } from "~/api/http";
 import { getSpellsByLevel } from "~/api/spells";
+import { useBootstrap } from "~/bootstrap/useBootstrap";
 import Pager from "~/components/Pager";
 import { SpellCard } from "~/components/SpellCard";
 import { StatusCard } from "~/components/StatusCard";
@@ -29,7 +30,8 @@ import { useBrowsePrefs } from "./useBrowsePref";
 import { useBrowseQueryState } from "./useBrowseQueryState";
 
 export default function BrowsePage() {
-  const { queryKey } = useAppI18n();
+  const { queryKey, name } = useAppI18n();
+  const boot = useBootstrap();
   const { t } = useTranslation("spell-browse");
 
   const {
@@ -102,6 +104,26 @@ export default function BrowsePage() {
     groups?.reduce((count, group) => count + group.items.length, 0) ?? 0;
   const hasSpellData = spellCount > 0;
 
+  const classLabels = useMemo(() => {
+    const classById = new Map(
+      (boot.classes.data?.items ?? []).map((item) => [item.id, item]),
+    );
+    return classIds
+      .map((id) => classById.get(id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .map((item) => name(item));
+  }, [boot.classes.data?.items, classIds, name]);
+
+  const domainLabels = useMemo(() => {
+    const domainById = new Map(
+      (boot.domains.data?.items ?? []).map((item) => [item.id, item]),
+    );
+    return domainIds
+      .map((id) => domainById.get(id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .map((item) => name(item));
+  }, [boot.domains.data?.items, domainIds, name]);
+
   return (
     <div className="page-side">
       <div className="app-filter-layout">
@@ -131,7 +153,9 @@ export default function BrowsePage() {
         <div className="space-y-3">
           <SpellFilterScopeSummary
             classCount={classIds.length}
+            classLabels={classLabels}
             domainCount={domainIds.length}
+            domainLabels={domainLabels}
             level={level}
             rulebookCount={rulebookIds.length}
             taxonomyFilterCount={countTaxonomyFilters(filters)}

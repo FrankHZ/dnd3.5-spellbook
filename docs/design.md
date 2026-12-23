@@ -231,11 +231,13 @@ Use that baseline unless a focused design pass intentionally changes it.
 
 Current defaults:
 
-- Background and cards use near-neutral paper and raised-surface roles with
-  enough contrast to keep dense rows and controls distinct.
+- Background and cards use near-neutral warm paper and raised-surface roles
+  with clear contrast so dense rows and controls stay distinct without feeling
+  like parchment.
 - Radius is modest, based on `--radius: 0.625rem`.
 - Fine neutral borders and separators carry most structure; a restrained
-  binding accent may mark major page, index, or reading boundaries.
+  binding accent marks major page, index, active navigation, primary control,
+  and reading boundaries so controls and content belong to one palette.
 - Primary actions use existing button variants rather than custom one-off
   colors.
 - Source badges may use a quiet tint of the binding accent, while component and
@@ -330,9 +332,14 @@ the title.
 
 Loading placeholders should use the same responsive grid and reading order as
 the resolved detail page. Within the metadata card, use separators and flat
-definition rows instead of another bordered panel. Related spell references
-should stay secondary to the current spell description and reuse the compact
-spell-index row vocabulary.
+definition rows instead of another bordered panel, omit empty optional spatial
+mechanics rows (`Target`, `Effect`, `Area`), and prevent class/domain entries
+from splitting mid-name across lines. Keep rendered spell prose and embedded
+tables readable with explicit spacing and horizontal scroll protection, and
+place any `sourceKey` provenance footnote at the bottom of the reading surface
+rather than above the opening paragraph. Related spell references should stay
+secondary to the current spell description and reuse the compact spell-index
+row vocabulary.
 
 ### Publications
 
