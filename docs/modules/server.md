@@ -165,6 +165,12 @@ duration, saving throw, and spell resistance note flags remain available on
 their facet objects. The legacy rules read source does not infer structured
 mechanics or coverage from raw strings.
 
+Only the detail DTO projects complete personal ranges with an explicit touch
+alternative or conjunction as `personal_or_touch` or `personal_and_touch`.
+These categories let older clients fall back to the whole raw range. Plain
+personal and incomplete ranges keep their stored categories. Search and
+aggregation use the stored `personal` bucket throughout.
+
 Taxonomy vocabulary items include `sourceKind` and `category` metadata. Tome of
 Battle disciplines and maneuver categories are marked as `sourceKind:
 "maneuver"` so frontend grouping does not need to parse raw names or keys.

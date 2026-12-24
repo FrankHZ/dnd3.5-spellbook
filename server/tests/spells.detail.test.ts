@@ -128,6 +128,47 @@ describe("GET /api/spells/:id", () => {
     });
   });
 
+  it("distinguishes complete compound ranges in detail but keeps the personal filter", async () => {
+    delete process.env.SPELL_READ_SOURCE;
+    const spell = { legacySpellId: 101 };
+    const range = { id: "spell:101:mechanic:range" };
+    const original = await contentPrisma.spellContent.findUniqueOrThrow({
+      where: spell,
+      select: { rangeRaw: true },
+    });
+    const facet = await contentPrisma.spellMechanicFacet.findUniqueOrThrow({
+      where: range,
+      select: { rawText: true, normalizedText: true, displayCoverage: true, category: true },
+    });
+    try {
+      for (const [raw, coverage, category] of [
+        ["Personal or touch", "complete", "personal_or_touch"],
+        ["Personal and touch", "complete", "personal_and_touch"],
+        ["Personal", "complete", "personal"],
+        ["Personal or touch", "partial", "personal"],
+      ] as const) {
+        const normalizedText = coverage === "complete" ? raw : null;
+        await contentPrisma.spellContent.update({ where: spell, data: { rangeRaw: raw } });
+        await contentPrisma.spellMechanicFacet.update({
+          where: range,
+          data: { rawText: raw, category: "personal", normalizedText, displayCoverage: coverage },
+        });
+
+        const detail = await request(app).get("/api/spells/101").expect(200);
+        expect(detail.body.casting).toMatchObject({
+          range: raw,
+          mechanics: { range: { category, normalizedText, displayCoverage: coverage } },
+        });
+        const search = await request(app).get("/api/spells/search")
+          .query({ q: "magic", rulebookIds: "4", rangeKeys: "personal" }).expect(200);
+        expect(search.body.items).toContainEqual(expect.objectContaining({ id: 101 }));
+      }
+    } finally {
+      await contentPrisma.spellMechanicFacet.update({ where: range, data: facet });
+      await contentPrisma.spellContent.update({ where: spell, data: original });
+    }
+  });
+
   it("does not infer normalized mechanics metadata from legacy rules detail", async () => {
     process.env.SPELL_READ_SOURCE = "rules";
 

@@ -206,9 +206,11 @@ identify a new projection, since the v9 identifier alone cannot distinguish it.
 Before separately authorized activation, compare the accepted predecessor and
 fresh full candidate, including changed review issues, filter membership and
 retained annotations. Follow the content sequence and search checks below.
-Make sure clients understand both compound ranges before activating the data.
-Older clients can shorten both to personal. Restore the previous content
-snapshot before reverting the formatter if a rollback is required.
+Deploy and verify the [detail API](../modules/server.md) on all instances
+before activating new facets. Its distinct compound range categories preserve
+the full raw fallback even in already-open older clients. An older API paired
+with new facets can still shorten these ranges in older clients. Restore the
+previous content snapshot before reverting the API.
 
 `npm run -w data-tools rules:content:review` inventories these
 facets read-only; `detail_only` output must not be promoted into public filters.
