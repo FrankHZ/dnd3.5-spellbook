@@ -121,6 +121,7 @@
     "action:rollout": "tsx src/action-qa/rollout-cli.ts",
     "action:rollout:test": "tsx src/action-qa/rollout-portable-tests.ts",
     "cross-book": "tsx src/cross-book/cli.ts",
+    "cross-book:versions": "tsx src/cross-book/cli.ts versions",
     "cross-book:test": "tsx src/cross-book/portable-tests.ts",
     "save:corrections": "tsx src/save-qa/corrections-cli.ts",
     "save:corrections:test": "tsx src/save-qa/corrections-portable-tests.ts",

@@ -22,7 +22,7 @@ export function checkAcceptedOverlayArguments(argv: string[], acceptedRevision: 
 
 /** Shared maintained path; source authentication is selected by a fixed owner wrapper. */
 export function runAcceptedOverlay(argv: string[], owner: {
-  directory: "issue-529" | "issue-587" | "issue-629" | "issue-637" | "issue-645" | "issue-730";
+  directory: "issue-529" | "issue-587" | "issue-629" | "issue-637" | "issue-645" | "issue-730" | "issue-795";
   acceptedRevision: string;
   schema: string;
   reportFacts?: Record<string, unknown>;
@@ -34,7 +34,7 @@ export function runAcceptedOverlay(argv: string[], owner: {
   checkAcceptedOverlayArguments(argv, acceptedRevision);
   const {dataRoot} = dicePaths(argv);
   const rulesPath = pathArg("rules-db", argv), contentPath = pathArg("content-db", argv);
-  const stdoutOnly = owner.directory === "issue-730";
+  const stdoutOnly = owner.directory === "issue-730" || owner.directory === "issue-795";
   if (stdoutOnly) assert(!argv.includes("--report-dir"), "cross-book reports use stdout");
   const owned = join(dataRoot, "dice-handoffs", owner.directory);
   const reportDir = stdoutOnly ? undefined : pathArg("report-dir", argv);

@@ -31,7 +31,7 @@ export type AcceptedOverlayInput = {
 };
 
 type Row = Record<string, any>;
-/** Exact body/retained-field guard reused by the fixed successor's prerequisite.
+/** Exact body, retained-field and summary guard for fixed successors.
  * Annotation and search authentication remain the source owner's responsibility. */
 export function requireAcceptedOverlayAfterRows(db: Database.Database, input: AcceptedOverlayInput) {
   const rows = input.rows;
@@ -52,6 +52,11 @@ export function requireAcceptedOverlayAfterRows(db: Database.Database, input: Ac
         assert.deepEqual(old[key], predecessor[key], `changed protected predecessor field: ${key}`);
     }
   }
+  for (const {before, after} of input.summaries ?? []) {
+    const row = db.prepare("SELECT * FROM I18nSpellSummaryText WHERE id=?").get(before.id) as Row;
+    assert(row && typeof row.updatedAt === "string" && Number.isFinite(Date.parse(row.updatedAt)));
+    assert(isDeepStrictEqual(row, {...before, ...after, updatedAt: row.updatedAt}), "selected summary or source drift");
+  }
 }
 function keys(value: Row, expected: string[]) {
   assert.deepEqual(Object.keys(value).sort(), [...expected].sort(), "unexpected build fields");
@@ -61,8 +66,9 @@ function inspectOverlay(db: Database.Database, input: AcceptedOverlayInput) {
   const {rows, noteKey, note: acceptedNote} = input;
   assert(rows.length > 0, "empty accepted overlay");
   assert.equal(new Set(rows.map(r => r.spellId)).size, rows.length, "duplicate accepted target");
-  assert(["cityscapeDbEnglish", "diceDbEnglishCloseout", "actionClauseCorrections", "actionClauseRollout", "saveClauseCorrections", "crossBookDbEnglish"].includes(noteKey), "unsupported annotation owner");
-  assert.equal(Boolean(input.correction), ["actionClauseCorrections", "actionClauseRollout", "saveClauseCorrections", "crossBookDbEnglish"].includes(noteKey), "correction requires its fixed owner");
+  const corrections = ["actionClauseCorrections", "actionClauseRollout", "saveClauseCorrections", "crossBookDbEnglish", "crossBookVersionBodies"];
+  assert(["cityscapeDbEnglish", "diceDbEnglishCloseout", ...corrections].includes(noteKey), "unsupported annotation owner");
+  assert.equal(Boolean(input.correction), corrections.includes(noteKey), "correction requires its fixed owner");
   assert.equal(Boolean(input.summaries), noteKey === "crossBookDbEnglish", "unsupported summary owner");
   if (input.correction) assert.equal(input.correction.before.length, rows.length, "predecessor scope differs");
   const scIds = new Set((db.prepare(`SELECT legacySpellId AS id FROM SpellContent WHERE sourceRulebookId=86
@@ -128,13 +134,13 @@ function inspectOverlay(db: Database.Database, input: AcceptedOverlayInput) {
   }
   if (input.summaries) {
     const ids = new Set<string>();
-    for (const {before, after} of input.summaries) {
+    for (const {before} of input.summaries) {
       assert(!ids.has(before.id) && !scIds.has(before.spellId) && before.rulebookId !== 86);
       ids.add(before.id);
+      if (state === "after") continue;
       const row = db.prepare("SELECT * FROM I18nSpellSummaryText WHERE id=?").get(before.id) as Row;
       assert(row && typeof row.updatedAt === "string" && Number.isFinite(Date.parse(row.updatedAt)));
-      const expected = state === "before" ? before : {...before, ...after, updatedAt: row.updatedAt};
-      assert(isDeepStrictEqual(row, expected), "selected summary or source drift");
+      assert(isDeepStrictEqual(row, before), "selected summary or source drift");
     }
   }
   return {state, buildId: build.id as string, meta, nextMeta: {...meta,
@@ -205,7 +211,7 @@ export function acceptedOverlay(db: Database.Database, authenticate: () => Accep
       const {rows, input, plan} = inspectTarget();
       // Schema + FTS integrity and actual source validity before the first write.
       const search = contentSearchStep(db);
-      if (input.summaries && plan.state === "before") assert.equal(search.state, "current", "stale predecessor search");
+      if ((input.summaries || input.noteKey === "crossBookVersionBodies") && plan.state === "before") assert.equal(search.state, "current", "stale predecessor search");
       const source = readContentSearchSource(db);
       for (const {before, after} of input.summaries ?? []) {
         const row = source.summaries.find(s => s.spellId === before.spellId && s.lang === before.lang && s.variant === before.variant);
@@ -220,14 +226,15 @@ export function acceptedOverlay(db: Database.Database, authenticate: () => Accep
     const initial = db.transaction(inspect)();
     report.state = initial.plan.state;
     const summaries = initial.input.summaries;
+    const wholeBodies = Boolean(summaries) || initial.input.noteKey === "crossBookVersionBodies";
     const fields = [...initial.rows, ...(summaries ?? []).map(s => s.before)];
     report.scope = {targets: new Set(fields.map(r => r.spellId)).size,
       rulebookIds: [...new Set(fields.map(r => r.rulebookId))].sort((a,b) => a-b),
       ...(summaries ? {acceptedSummaries: {en: summaries.filter(s => s.before.lang === "en").length,
         zh: summaries.filter(s => s.before.lang === "zh").length}} : {}),
       acceptedNames: initial.input.correction ? 0 : initial.rows.filter(r => r.nameProvenanceJson && JSON.parse(r.nameProvenanceJson).review?.kind === "DB-English").length,
-      acceptedBodies: summaries ? initial.rows.length : initial.rows.filter(r => JSON.parse(r.bodyProvenanceJson).review?.kind === "DB-English").length,
-      ...(initial.input.correction && !summaries ? {acceptedClauses:initial.rows.reduce((n,r)=>n+JSON.parse(r.bodyProvenanceJson).evidence.proposalIds.length,0)} : {})};
+      acceptedBodies: wholeBodies ? initial.rows.length : initial.rows.filter(r => JSON.parse(r.bodyProvenanceJson).review?.kind === "DB-English").length,
+      ...(initial.input.correction && !wholeBodies ? {acceptedClauses:initial.rows.reduce((n,r)=>n+JSON.parse(r.bodyProvenanceJson).evidence.proposalIds.length,0)} : {})};
     report.searchCheck = initial.search;
     if (mode === "check") {
       report.complete = initial.plan.state === "after" && initial.search.state === "current";
