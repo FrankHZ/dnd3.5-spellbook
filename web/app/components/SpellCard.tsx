@@ -1,4 +1,6 @@
+import { Fragment } from "react";
 import type { SpellItemView } from "@dnd/contracts";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { SpellActionButtons } from "~/components/SpellActionButtons";
 import { useDisplayPrefs } from "~/features/display/useDisplayPrefs";
@@ -29,6 +31,7 @@ export function SpellCard({
   detailMode?: SpellCardDetailMode;
   density?: SpellListDensity;
 }) {
+  const { t: tScope } = useTranslation("spell-scope");
   const { lang, spellName } = useAppI18n();
   const { metaName, metaNameWithEn } = useMetaNames();
   const { rulebookDisplay } = useRulebookDisplay();
@@ -55,21 +58,23 @@ export function SpellCard({
   const descriptorLabels = (spell.descriptors ?? []).map((d) =>
     facetName("descriptors", d),
   );
-  const classLevelsText = spell.classLevels
-    .map(
-      (mcl) =>
-        `${classDomainName("classes", mcl)} ${mcl.level}` +
-        (mcl.extra ? ` (${mcl.extra})` : "") +
-        (mcl.prestige ? ` (P)` : ""),
-    )
-    .join(", ");
-  const domainLevelsText = spell.domainLevels
-    .map(
-      (mdl) =>
-        `${classDomainName("domains", mdl)} ${mdl.level}` +
-        (mdl.extra ? ` (${mdl.extra})` : ""),
-    )
-    .join(", ");
+  const classLevelEntries = spell.classLevels.map((mcl, index) => {
+    const suffixParts: string[] = [];
+    if (mcl.extra) suffixParts.push(`(${mcl.extra})`);
+    if (mcl.prestige) suffixParts.push("(P)");
+    return {
+      key: `${mcl.id}-${mcl.level}-${mcl.extra ?? ""}-${index}`,
+      name: classDomainName("classes", mcl),
+      level: mcl.level,
+      suffix: suffixParts.join(" "),
+    };
+  });
+  const domainLevelEntries = spell.domainLevels.map((mdl, index) => ({
+    key: `${mdl.id}-${mdl.level}-${mdl.extra ?? ""}-${index}`,
+    name: classDomainName("domains", mdl),
+    level: mdl.level,
+    suffix: mdl.extra ? `(${mdl.extra})` : "",
+  }));
   const componentMarkers = getSpecialComponentMarkers(spell.components);
   const resolvedDetailMode =
     detailMode ??
@@ -140,15 +145,61 @@ export function SpellCard({
                 />
               </div>
 
-              {classLevelsText && (
+              {classLevelEntries.length > 0 && (
                 <div className="line-clamp-2 break-words">
-                  {classLevelsText}
+                  <span className="mr-1.5 text-muted-foreground/75">
+                    {tScope("labels.classes")}
+                  </span>
+                  {classLevelEntries.map((entry, index) => (
+                    <Fragment key={entry.key}>
+                      <span className="font-medium text-foreground/85">
+                        {entry.name}
+                      </span>{" "}
+                      <span className="tabular-nums text-muted-foreground">
+                        {entry.level}
+                        {entry.suffix ? ` ${entry.suffix}` : ""}
+                      </span>
+                      {index < classLevelEntries.length - 1 ? (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="px-1.5 text-muted-foreground/45"
+                          >
+                            {"\u2060"}·
+                          </span>{" "}
+                        </>
+                      ) : null}
+                    </Fragment>
+                  ))}
                 </div>
               )}
 
-              {domainLevelsText && (
+              {domainLevelEntries.length > 0 && (
                 <div className="line-clamp-2 break-words">
-                  {domainLevelsText}
+                  <span className="mr-1.5 text-muted-foreground/75">
+                    {tScope("labels.domains")}
+                  </span>
+                  {domainLevelEntries.map((entry, index) => (
+                    <Fragment key={entry.key}>
+                      <span className="font-medium text-foreground/85">
+                        {entry.name}
+                      </span>{" "}
+                      <span className="tabular-nums text-muted-foreground">
+                        {entry.level}
+                        {entry.suffix ? ` ${entry.suffix}` : ""}
+                      </span>
+                      {index < domainLevelEntries.length - 1 ? (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="px-1.5 text-muted-foreground/45"
+                          >
+                            {"\u2060"}·
+                          </span>{" "}
+                        </>
+                      ) : null}
+                    </Fragment>
+                  ))}
                 </div>
               )}
             </div>
