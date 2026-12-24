@@ -8,7 +8,13 @@ import type Database from "better-sqlite3";
 export const firstRevision = "4fe6e7bfa7b6f9ac872186e929610c7874130bf2";
 // https://github.com/FrankHZ/dnd3.5-spellbook/issues/802#issuecomment-8046652856
 export const definitionRevision = "461fee58725510e731c3574e9507631c7a7a00ed";
-export const domainRevision = [firstRevision, definitionRevision].join("+");
+// https://github.com/FrankHZ/dnd3.5-spellbook/issues/804#issuecomment-8046744263
+export const reprintRevision = "0a2a26bdfbb45d0464bc3bce571ebf50a02f46f8";
+export const domainRevision = [
+  firstRevision,
+  definitionRevision,
+  reprintRevision,
+].join("+");
 
 type Pair = {
   rulebookId: number;
@@ -64,6 +70,7 @@ export function importDomainSources(
   assert(rules.readonly, "Readonly rules required");
   const first = candidate(dataRoot, 783, firstRevision);
   const definitions = candidate(dataRoot, 802, definitionRevision);
+  const reprints = candidate(dataRoot, 804, reprintRevision);
   assert.deepEqual(
     first.books.map((b) => b.rulebookId),
     [6, 86],
@@ -78,8 +85,12 @@ export function importDomainSources(
   assert.equal(added.size, 17, "Unexpected new domain count");
   for (const id of added) assert(!original.has(id), "Expected new domain");
 
-  const books = [...first.books, ...definitions.books];
-  const extra = definitions.rows;
+  assert.equal(reprints.rows.length, 31);
+  for (const { domainId } of reprints.rows)
+    assert(original.has(domainId), "Expected first-batch domain for reprint");
+
+  const books = [...first.books, ...definitions.books, ...reprints.books];
+  const extra = [...definitions.rows, ...reprints.rows];
   const rows = [...first.rows, ...extra].sort(
     (a, b) => a.rulebookId - b.rulebookId || a.domainId - b.domainId,
   );
@@ -87,6 +98,11 @@ export function importDomainSources(
     new Set(rows.map((r) => `${r.rulebookId}:${r.domainId}`)).size,
     rows.length,
     "Duplicate domain pair",
+  );
+  assert.equal(
+    new Set(rows.map((r) => r.rulebookId)).size,
+    14,
+    "Unexpected book count",
   );
   const book = rules.prepare(
     `SELECT b.id AS rulebookId, b.name, b.slug, b.dnd_edition_id AS editionId

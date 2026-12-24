@@ -444,8 +444,9 @@ The original `rules:content:import` command retains its replacement/dry-run beha
 
 ## Domain Definitions
 
-The importer combines the [first definitions](https://github.com/FrankHZ/dnd3.5-spellbook/issues/783#issuecomment-8040847480)
-and [additional identities](https://github.com/FrankHZ/dnd3.5-spellbook/issues/802#issuecomment-8046652856).
+The importer combines the [first definitions](https://github.com/FrankHZ/dnd3.5-spellbook/issues/783#issuecomment-8040847480),
+[additional identities](https://github.com/FrankHZ/dnd3.5-spellbook/issues/802#issuecomment-8046652856),
+and [approved additional books](https://github.com/FrankHZ/dnd3.5-spellbook/issues/804#issuecomment-8046744263).
 Each decision covers only the approved book and domain pairs at its fixed
 Git revision. Files retain candidate status. One domain can occur in several
 books with different powers. Coverage remains partial. Spell grants, spell
@@ -455,13 +456,15 @@ Resolve DB paths from the checkout root. `DATA_REPO_PATH` must select one
 private checkout with the pinned Git objects and matching candidate files
 for each issue. The importer verifies 3.5 book and domain identities against
 rules and normalized content. It rejects duplicate pairs. The combined
-marker stores the ordered revisions joined with `+` and the total pair count.
+marker stores the #783, #802 and #804 revisions in that order joined with
+`+` and the total pair count.
 
-For private evidence replay, use idle, sidecar-free databases. The first
-batch's `replay.py` takes the absolute DB directory. The additional identities'
-`replay.py` takes the absolute source root followed by the absolute DB directory
-and expects the first batch still installed. It checks secondary definition
-pages and records list discrepancies without repairing grants.
+For private evidence replay, use idle, sidecar-free databases. Run each
+private `replay.py` with absolute paths. The #783 script takes the DB
+directory. The #802 script takes the source root then the DB directory and
+requires the first batch still installed. The #804 script takes the DB
+directory then the source root. The additional checks use secondary
+definition pages and retain list discrepancies without repairing grants.
 
 ```powershell
 npm run -w data-tools domain-sources:import -- --rules-db <rules-file> --content-db <content-file>

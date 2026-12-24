@@ -8,6 +8,7 @@ import { repoRoot } from "../shared/env";
 import {
   firstRevision,
   definitionRevision,
+  reprintRevision,
   domainRevision,
   importDomainSources,
 } from "./import";
@@ -31,13 +32,23 @@ const books = [6, 86].map(book);
 const rows = Array.from({ length: 97 }, (_, i) =>
   pair(i < 22 ? 6 : 86, 200 + i),
 );
-const extra = Array.from({ length: 17 }, (_, i) => pair(40, 400 + i));
-extra.push(pair(41, 400));
+const extra = Array.from({ length: 17 }, (_, i) => pair(41 + (i % 7), 400 + i));
+extra.push(pair(40, 400));
 const first = { schemaVersion: 1, status: "candidate", books, rows };
-const definitions = { ...first, books: [40, 41].map(book), rows: extra };
+const definitions = {
+  ...first,
+  books: Array.from({ length: 8 }, (_, i) => book(40 + i)),
+  rows: extra,
+};
+const reprints = {
+  ...first,
+  books: Array.from({ length: 8 }, (_, i) => book(44 + i)),
+  rows: Array.from({ length: 31 }, (_, i) => pair(44 + (i % 8), 200 + i)),
+};
 const inputs = [
   [783, firstRevision, first],
   [802, definitionRevision, definitions],
+  [804, reprintRevision, reprints],
 ] as const;
 const rulesFile = path.join(root, "rules.sqlite");
 let rules = new Database(rulesFile);
@@ -76,7 +87,11 @@ try {
     CREATE TABLE SpellListEntry(listType,ownerLegacyId,ownerName,ownerSlug,rulebookId);
     CREATE TABLE ClassSourceMapping(id);
     INSERT INTO ClassSourceMapping VALUES(42);`);
-  for (const b of [...books, ...definitions.books]) {
+  for (const b of [
+    ...books,
+    ...definitions.books,
+    ...reprints.books.slice(4),
+  ]) {
     rules
       .prepare("INSERT INTO dnd_rulebook VALUES (?,?,?,?)")
       .run(b.rulebookId, b.name, b.slug, b.editionId);
@@ -88,12 +103,12 @@ try {
     );
   }
   // Even matching book records are insufficient when the edition belongs to 3.0.
-  const oldBook = { ...book(42), editionId: 2 };
+  const oldBook = { ...book(60), editionId: 2 };
   rules
     .prepare("INSERT INTO dnd_rulebook VALUES (?,?,?,?)")
-    .run(42, oldBook.name, oldBook.slug, 2);
+    .run(60, oldBook.name, oldBook.slug, 2);
   db.prepare("INSERT INTO RulebookContent VALUES (?,?,?,?)").run(
-    42,
+    60,
     oldBook.name,
     oldBook.slug,
     2,
@@ -131,18 +146,28 @@ try {
     save();
   }
   definitions.books.push(oldBook);
-  extra[17]!.rulebookId = 42;
+  extra[17]!.rulebookId = 60;
   save();
   assert.throws(() => run(true), /Rulebook identity/);
   definitions.books.pop();
-  extra[17]!.rulebookId = 40;
+  extra[17]!.rulebookId = 41;
   save();
   assert.throws(() => run(true), /Duplicate domain pair/);
-  extra[17]!.rulebookId = 41;
+  extra[17]!.rulebookId = 40;
   extra[1]!.domainId = 200;
   save();
   assert.throws(() => run(true), /Expected new domain/);
   extra[1]!.domainId = 401;
+  reprints.rows[0]!.domainId = 400;
+  save();
+  assert.throws(() => run(true), /Expected first-batch domain/);
+  reprints.rows[0]!.domainId = 200;
+  reprints.rows[0]!.rulebookId = 6;
+  reprints.books.push(book(6));
+  save();
+  assert.throws(() => run(true), /Duplicate domain pair/);
+  reprints.books.pop();
+  reprints.rows[0]!.rulebookId = 44;
   rows[0]!.rulebookId = 106;
   save();
   assert.throws(() => run(true), assert.AssertionError);
@@ -183,7 +208,7 @@ try {
     db
       .prepare("SELECT * FROM DomainSourceMapping ORDER BY rulebookId,domainId")
       .all();
-  const expected = [...rows, ...extra].sort(
+  const expected = [...rows, ...extra, ...reprints.rows].sort(
     (a, b) => a.rulebookId - b.rulebookId || a.domainId - b.domainId,
   );
   assert.equal(run(true).changed, true);
@@ -191,7 +216,7 @@ try {
   assert.deepEqual(grants(), before);
 
   // Simulate the active predecessor, then try same-size drift and mixed states.
-  db.exec("DELETE FROM DomainSourceMapping WHERE domainId>=400");
+  db.exec("DELETE FROM DomainSourceMapping WHERE rulebookId NOT IN (6,86)");
   assert.throws(() => run(true), /mappings differ/);
   const marker = db.prepare(
     "UPDATE DomainSourceImport SET handoffRevision=?, pairCount=?",
@@ -223,9 +248,11 @@ try {
     changed: true,
     id: 1,
     pairCount: expected.length,
-    handoffRevision: [firstRevision, definitionRevision].join("+"),
+    handoffRevision: [firstRevision, definitionRevision, reprintRevision].join(
+      "+",
+    ),
   });
-  assert.equal(changes() - start, extra.length + 1);
+  assert.equal(changes() - start, extra.length + reprints.rows.length + 1);
   assert.deepEqual(mappings(), expected);
   assert.deepEqual(db.prepare("SELECT * FROM ClassSourceMapping").all(), [
     { id: 42 },
