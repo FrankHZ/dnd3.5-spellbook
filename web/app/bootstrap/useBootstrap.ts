@@ -11,21 +11,31 @@ import { getMetaI18n, getSpellFilterVocabulary } from "~/api/meta";
 import { useAppI18n } from "~/i18n/hooks/useAppI18n";
 import { useUserPrefs } from "~/state/user-prefs-state";
 
+export function normalizeRulebookScopeKey(ids: readonly number[]): string {
+  return Array.from(
+    new Set(ids.filter((id) => Number.isInteger(id) && id > 0)),
+  )
+    .sort((a, b) => a - b)
+    .join(",");
+}
+
 export function useBootstrap(includePrestige?: boolean) {
   const { state } = useUserPrefs();
   includePrestige = includePrestige ?? state.includePrestige;
   const { queryKey, lang } = useAppI18n();
-  const rulebookKey = state.selectedRulebookIds.join(",");
+  const rulebookKey = normalizeRulebookScopeKey(state.selectedRulebookIds);
 
   const editions = useQuery({
     queryKey: ["bootstrap", "editions", { ...queryKey }],
     queryFn: ({ signal }) => getEditions(signal),
+    placeholderData: keepPreviousData,
     staleTime: Infinity,
   });
 
   const rulebooks = useQuery({
     queryKey: ["bootstrap", "rulebooks", { ...queryKey }],
     queryFn: ({ signal }) => getRulebooks(signal),
+    placeholderData: keepPreviousData,
     staleTime: Infinity,
   });
 
@@ -41,6 +51,7 @@ export function useBootstrap(includePrestige?: boolean) {
     ],
     queryFn: ({ signal }) =>
       getClasses(includePrestige, state.selectedRulebookIds, signal),
+    placeholderData: keepPreviousData,
     staleTime: Infinity,
   });
 

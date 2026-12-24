@@ -162,24 +162,50 @@ function RelatedSpellList({
   );
 }
 
+type RelatedSpellsData = {
+  sameName: SpellItemView[];
+  variants: SpellItemView[];
+};
+
+export function keepSameSpellRelatedPlaceholder<T>(
+  spellId: number,
+  previousData: T | undefined,
+  previousQueryKey: readonly unknown[] | undefined,
+): T | undefined {
+  const prevParams = previousQueryKey?.[1] as { id?: number } | undefined;
+  return prevParams?.id === spellId ? previousData : undefined;
+}
+
 export default function RelatedSpellsSection({
   spell,
 }: {
   spell: SpellDetailView;
 }) {
   const { t } = useTranslation("spell-detail");
-  const { lang, name } = useAppI18n();
+  const { lang, queryKey, name } = useAppI18n();
   const { state } = useUserPrefs();
   const rulebookIds = state.selectedRulebookIds;
   const resolvedRulebookIds = rulebookIds.length > 0 ? rulebookIds : undefined;
   const localizedName =
     lang === "en" ? "" : (spell.i18n?.name?.trim().replace(/\s+/g, " ") ?? "");
 
-  const relatedQuery = useQuery({
+  const relatedQuery = useQuery<RelatedSpellsData>({
     queryKey: [
       "spell-related",
-      { id: spell.id, name: spell.name, localizedName, lang, rulebookIds },
+      {
+        id: spell.id,
+        name: spell.name,
+        localizedName,
+        ...queryKey,
+        rulebookIds,
+      },
     ],
+    placeholderData: (previousData, previousQuery) =>
+      keepSameSpellRelatedPlaceholder(
+        spell.id,
+        previousData,
+        previousQuery?.queryKey,
+      ),
     queryFn: async ({ signal }) => {
       const exactName = normalizeSpellName(spell.name);
       const localizedExactName =
