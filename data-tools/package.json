@@ -133,7 +133,7 @@
     "adm-zip": "^0.6.1",
     "better-sqlite3": "^12.10.0",
     "cheerio": "^1.2.0",
-    "dotenv": "^17.2.3",
+    "dotenv": "^18.0.10",
     "iconv-lite": "^0.7.3",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
