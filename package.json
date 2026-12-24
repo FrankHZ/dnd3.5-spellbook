@@ -26,13 +26,16 @@
     "test:server": "npm run -w server test -- --run",
     "test:web": "npm run -w web test -- --run",
     "typecheck:web": "npm run -w web typecheck",
-    "ci:portable": "npm run i18n:check && npm run test:release-metadata && npm run test:deployment-scripts && npm run build:contracts && npm run check:contracts && npm run -w server db:generate && npm run build:server && npm run -w server check:runtime && npm run test:server && npm run typecheck:data-tools && npm run test:data-tools && npm run check:review-console && npm run test:web && npm run typecheck:web && npm run -w web build",
+    "ci:prepare": "npm run build:contracts && npm run check:contracts && npm run -w server db:generate",
+    "ci:app": "npm run i18n:check && npm run test:release-metadata && npm run test:deployment-scripts && npm run ci:prepare && npm run build:server && npm run -w server check:runtime && npm run test:server && npm run test:web && npm run typecheck:web && npm run -w web build",
+    "ci:data": "npm run typecheck:data-tools && npm run test:data-tools && npm run check:review-console",
+    "ci:portable": "npm run ci:app && npm run ci:data",
     "i18n:sync": "npm run -w web i18n:sync",
     "i18n:check": "npm run -w web i18n:check",
     "i18n:diff": "npm run -w web i18n:diff",
     "test:deployment-scripts": "node --test scripts/deployment-scripts.test.mjs",
     "test:release-metadata": "node --test scripts/release-metadata.test.mjs",
-    "verify": "npm run i18n:check && npm run test:release-metadata && npm run test:deployment-scripts && npm run build:contracts && npm run check:contracts && npm run typecheck:data-tools && npm run test:data-tools && npm run check:review-console && npm run test:server && npm run test:web && npm run typecheck:web"
+    "verify": "npm run i18n:check && npm run test:release-metadata && npm run test:deployment-scripts && npm run ci:prepare && npm run ci:data && npm run test:server && npm run test:web && npm run typecheck:web"
   },
   "engines": {
     "node": "^24.22.1"
