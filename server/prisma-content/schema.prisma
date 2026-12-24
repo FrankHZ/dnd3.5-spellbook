@@ -284,6 +284,22 @@ model ClassSourceMapping {
     @@index([rulebookId, disposition])
 }
 
+/// Fixed, bounded definition evidence. Independent of spell grants.
+model DomainSourceImport {
+    id              Int @id
+    handoffRevision String
+    pairCount       Int
+}
+
+model DomainSourceMapping {
+    rulebookId Int
+    domainId   Int
+    name       String
+    slug       String
+
+    @@id([rulebookId, domainId])
+}
+
 model SpellAppearance {
     id               String  @id
     spellId          String

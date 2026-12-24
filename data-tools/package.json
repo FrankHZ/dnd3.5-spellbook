@@ -106,6 +106,8 @@
     "dice:closeout:test": "tsx src/dice-intake/closeout-portable-tests.ts",
     "dice:closeout:write": "tsx src/dice-intake/closeout-overlay-cli.ts",
     "dice:closeout:write:test": "tsx src/dice-intake/closeout-overlay-portable-tests.ts",
+    "domain-sources:import": "tsx src/domain-sources/cli.ts",
+    "domain-sources:test": "tsx src/domain-sources/portable-tests.ts",
     "class-sources:scan": "tsx src/class-sources/cli.ts",
     "class-sources:test": "tsx src/class-sources/portable-tests.ts",
     "class-sources:import": "tsx src/class-sources/import-cli.ts",

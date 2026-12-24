@@ -396,6 +396,37 @@ claimed. All i18n/base text, summaries, search and control tables remain unchang
 the later coordinator must verify/rebuild search after required content stages.
 The original `rules:content:import` command retains its replacement/dry-run behavior.
 
+## Domain Definitions
+
+The [reviewed scope](https://github.com/FrankHZ/dnd3.5-spellbook/issues/783#issuecomment-8040847480)
+authorizes only the fixed definition pairs for books 6 and 86. The private
+file retains its original candidate status. The decision applies to that
+specific Git revision, independently of spell grants, list discrepancies,
+unresolved list types and possible reprints. No book 106 substitution.
+
+Resolve DB paths from the checkout root. `DATA_REPO_PATH` must select a
+private checkout containing the fixed Git object and matching
+`domain-sources/issue-783/candidate.json`. The sibling private `replay.py`
+takes the absolute DB directory and compares the retained inventory and
+differences with fixed historical inputs and idle, read-only SQLite files.
+
+```powershell
+npm run -w data-tools domain-sources:import -- --rules-db <rules-file> --content-db <content-file>
+npm run -w data-tools domain-sources:test
+```
+
+The first command checks identities and state without writing. From
+`data-tools`, omit `-w data-tools`. The second uses synthetic databases.
+For separately authorized activation, retain the prior content artifact,
+apply the [content migration](../../server/db/content/migrations/20261224000000_add_domain_sources/migration.sql)
+through the normal migration workflow and check again after normalized
+content import. Append `--apply` only for an authorized target. It installs
+the mappings and marker together into empty tables. Exact repeats write
+nothing. Partial, changed or foreign states require investigation.
+Verify `installed` with a fresh check and inspect
+[publication statistics](../modules/server.md). To roll back, reactivate
+the previous verified artifact under the same operational controls.
+
 ## Short Descriptions
 
 The import boundary is

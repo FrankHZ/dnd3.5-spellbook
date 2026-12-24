@@ -1,6 +1,7 @@
 import type {
   PublicationStats,
   PublicationClassSource,
+  PublicationDomainSource,
   I18nContext,
   I18nNameOverlay,
 } from "@dnd/contracts";
@@ -23,13 +24,37 @@ export async function listPublicationStats(
       FROM SpellContent GROUP BY sourceRulebookId`,
     contentPrisma.$queryRaw<Array<{ name: string }>>`
       SELECT name FROM sqlite_master WHERE type = 'table'
-        AND name IN ('ClassSourceImport', 'ClassSourceMapping')`,
+        AND name IN ('ClassSourceImport', 'ClassSourceMapping',
+                     'DomainSourceImport', 'DomainSourceMapping')`,
   ]);
   // Unmigrated/unactivated operator DBs honestly return unknown source coverage.
+  const available = new Set(tables.map(({ name }) => name));
   const imported =
-    tables.length === 2
+    available.has("ClassSourceImport") && available.has("ClassSourceMapping")
       ? await contentPrisma.classSourceImport.findUnique({ where: { id: 1 } })
       : null;
+  const domains = new Map<number, PublicationDomainSource[]>();
+  if (
+    available.has("DomainSourceImport") &&
+    available.has("DomainSourceMapping")
+  ) {
+    const marker = await contentPrisma.domainSourceImport.findUnique({
+      where: { id: 1 },
+    });
+    if (marker) {
+      const pairs = await contentPrisma.domainSourceMapping.findMany({
+        select: { rulebookId: true, domainId: true, name: true, slug: true },
+        orderBy: [{ name: "asc" }, { domainId: "asc" }],
+      });
+      if (pairs.length === marker.pairCount) {
+        for (const { rulebookId, ...domain } of pairs) {
+          const group = domains.get(rulebookId) ?? [];
+          group.push(domain);
+          domains.set(rulebookId, group);
+        }
+      }
+    }
+  }
   const rows = imported
     ? await contentPrisma.classSourceMapping.findMany({
         select: {
@@ -86,8 +111,16 @@ export async function listPublicationStats(
   );
   return books.map((book) => {
     const group = byBook.get(book.id) ?? [];
+    const supported = domains.get(book.id);
     return {
       rulebookId: book.id,
+      ...(supported && {
+        domainSources: {
+          coverage: "bounded-candidates" as const,
+          inventoryComplete: false as const,
+          supported,
+        },
+      }),
       siteSpellCount: countByBook.get(book.id) ?? 0,
       classSources: {
         coverage: group.length ? "bounded-candidates" : "unknown",
