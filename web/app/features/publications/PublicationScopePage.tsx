@@ -335,10 +335,14 @@ export default function PublicationScopePage() {
     setRulebookIds([id], checked);
   }
 
+  const activeFilters =
+    Number(state.restrictClassSources) + Number(state.restrictDomainSources);
+
   function resetDefaults() {
     setState((current) => ({
       ...current,
       restrictClassSources: DEFAULT_STATE.restrictClassSources,
+      restrictDomainSources: DEFAULT_STATE.restrictDomainSources,
       selectedRulebookIds: DEFAULT_STATE.selectedRulebookIds,
     }));
   }
@@ -420,30 +424,35 @@ export default function PublicationScopePage() {
             <Popover>
               <PopoverTrigger asChild>
                 <Button
-                  id="class-source-options"
+                  id="source-options"
+                  aria-label={
+                    activeFilters
+                      ? t("controls.source-options-on", {
+                          total: activeFilters,
+                        })
+                      : t("controls.source-options")
+                  }
                   type="button"
-                  variant={state.restrictClassSources ? "secondary" : "ghost"}
-                  data-active={state.restrictClassSources}
-                  className="data-[active=true]:text-primary"
+                  variant={activeFilters ? "secondary" : "ghost"}
+                  data-active={activeFilters > 0}
+                  className="gap-1 px-2 data-[active=true]:text-primary"
                 >
                   <SlidersHorizontal
                     className="hidden min-[380px]:block"
                     aria-hidden="true"
                   />
-                  {state.restrictClassSources
-                    ? t("controls.class-options-on")
-                    : t("controls.class-options")}
+                  {t("controls.source-options")}
+                  <span className="tabular-nums">{activeFilters}/2</span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent
                 align="end"
                 collisionPadding={12}
-                aria-labelledby="class-sources-label"
-                className="w-80 max-w-[calc(100vw-1.5rem)]"
+                aria-label={t("controls.source-options")}
+                className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-2.5rem)] overflow-y-auto"
               >
                 <div className="flex items-center justify-between gap-3">
                   <label
-                    id="class-sources-label"
                     htmlFor="restrict-class-sources"
                     className="text-sm font-medium"
                   >
@@ -460,13 +469,40 @@ export default function PublicationScopePage() {
                       }))
                     }
                   />
-                </div>{" "}
+                </div>
                 <p
                   id="class-sources-hint"
                   className="mt-2 text-sm text-muted-foreground"
                 >
                   {t("controls.class-sources-hint")}
                 </p>
+                <div className="mt-3 border-t pt-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="restrict-domain-sources"
+                      className="text-sm font-medium"
+                    >
+                      {t("controls.domain-sources")}
+                    </label>
+                    <Switch
+                      id="restrict-domain-sources"
+                      aria-describedby="domain-sources-hint"
+                      checked={state.restrictDomainSources}
+                      onCheckedChange={(checked) =>
+                        setState((current) => ({
+                          ...current,
+                          restrictDomainSources: checked,
+                        }))
+                      }
+                    />
+                  </div>
+                  <p
+                    id="domain-sources-hint"
+                    className="mt-2 text-sm text-muted-foreground"
+                  >
+                    {t("controls.domain-sources-hint")}
+                  </p>
+                </div>
               </PopoverContent>
             </Popover>
           </div>

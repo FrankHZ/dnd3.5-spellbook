@@ -317,6 +317,13 @@ Current behavior:
   available through `/api/classes` under the current prestige setting. With
   the switch on, one confirmed source in the effective books suffices. PHB
   classes are exempt. Candidates without evidence stay visible as unverified
+- the independent domain switch also defaults to off and resets with publication
+  defaults. Browse, Search and prepared recommendations only offer domains from
+  `/api/domains`. With filtering on, any confirmed definition in the response's
+  effective rulebooks suffices. Only bounded supported records count. PHB 3.5
+  domains (IDs 97–118) are exempt. Coverage is incomplete, so unknown domains
+  remain available as unverified even when statistics fail. Existing selections
+  still drive queries and prepared levels
 - `/api/rulebooks/publication-stats` supplies the source evidence. Existing
   out-of-scope selections remain active and removable. A separate all-book
   lookup resolves missing names only
@@ -343,7 +350,8 @@ Key code:
 - `web/app/features/publications/PublicationCard.tsx`
 - `web/app/bootstrap/usePublicationStats.ts`
 - `web/app/bootstrap/useClassScope.ts`
-- `web/app/bootstrap/class-scope.ts`
+- `web/app/bootstrap/useDomainScope.ts`
+- `web/app/bootstrap/source-scope.ts`
 - `web/app/features/publications/publication-groups.ts`
 - `web/app/routes/publications.tsx`
 - `web/app/api/bootstrap.ts`

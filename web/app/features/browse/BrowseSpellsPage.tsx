@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { getApiErrorDisplayMessage } from "~/api/http";
 import { getSpellsByLevel } from "~/api/spells";
+import { useDomainScope } from "~/bootstrap/useDomainScope";
 import { useBootstrap } from "~/bootstrap/useBootstrap";
 import Pager from "~/components/Pager";
 import { SpellCard } from "~/components/SpellCard";
@@ -114,15 +115,8 @@ export default function BrowsePage() {
       .map((item) => name(item));
   }, [boot.classes.data?.items, classIds, name]);
 
-  const domainLabels = useMemo(() => {
-    const domainById = new Map(
-      (boot.domains.data?.items ?? []).map((item) => [item.id, item]),
-    );
-    return domainIds
-      .map((id) => domainById.get(id))
-      .filter((item): item is NonNullable<typeof item> => Boolean(item))
-      .map((item) => name(item));
-  }, [boot.domains.data?.items, domainIds, name]);
+  const domains = useDomainScope(boot, domainIds);
+  const domainLabels = domainIds.map((id) => domains.label(id));
 
   return (
     <div className="page-side">
@@ -136,6 +130,7 @@ export default function BrowsePage() {
           />
           <Separator />
           <ClassAndDomainSelector
+            domains={domains}
             classIds={classIds}
             domainIds={domainIds}
             onChangeClasses={setClassIds}

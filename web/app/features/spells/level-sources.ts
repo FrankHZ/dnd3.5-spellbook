@@ -5,7 +5,7 @@ import type {
   RulebookMin,
 } from "@dnd/contracts";
 
-import { phbClasses } from "~/bootstrap/class-scope";
+import { phbClasses } from "~/bootstrap/source-scope";
 
 // /rulebooks lists selectable books with spells. A confirmed source can
 // still refer to a book without spells. Keep this label local to detail.

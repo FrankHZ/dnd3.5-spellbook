@@ -4,7 +4,7 @@ import { getClasses } from "~/api/bootstrap";
 import { useAppI18n } from "~/i18n/hooks/useAppI18n";
 import { useUserPrefs } from "~/state/user-prefs-state";
 import { usePublicationStats } from "./usePublicationStats";
-import { classScope } from "./class-scope";
+import { classScope } from "./source-scope";
 import type { useBootstrap } from "./useBootstrap";
 
 export function useClassScope(

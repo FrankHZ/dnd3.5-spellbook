@@ -10,6 +10,7 @@ import {
 export const DEFAULT_STATE: UserPrefsState = {
   storageVersion: STORAGE_VERSION,
   restrictClassSources: false,
+  restrictDomainSources: false,
   includePrestige: false,
   selectedRulebookIds: [4, 6],
   browseQuery: {
@@ -132,6 +133,7 @@ function mergeState(parsed: StoredRecord): UserPrefsState {
   return {
     storageVersion: STORAGE_VERSION,
     restrictClassSources: parsed.restrictClassSources === true,
+    restrictDomainSources: parsed.restrictDomainSources === true,
     includePrestige:
       typeof parsed.includePrestige === "boolean"
         ? parsed.includePrestige
