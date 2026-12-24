@@ -107,9 +107,12 @@ around this boundary before changing either side.
 
 ### Browser Coverage
 
-There is no dedicated browser smoke harness yet, and the repo does not currently
-include a Playwright or Puppeteer setup. Add browser smoke after the API and pure
-logic harnesses are stable and after choosing a browser runner intentionally.
+The GitHub Application job installs Chromium after `npm run ci:app` and
+runs `npm run test:browser -w web` against its existing SPA build. Either
+step can fail the required Portable validation check. Local `ci:portable`,
+`verify` and deployment validation stay browser-free. See the
+[web replay guide](modules/web.md#standalone-browser-smoke) for installation,
+focused runs and traces.
 
 ## Recommended Build-Out
 
@@ -411,19 +414,10 @@ Current coverage includes:
 
 ### 5. Browser Smoke Tests
 
-Add a small smoke suite once the app can run reliably in development or from a
-production build.
-
-Good first flows:
-
-- browse page loads and shows filter controls
-- search page accepts a query and renders results
-- spell detail page loads for a known spell id
-- spellbooks page can create or display local collections
-- language switch keeps the app usable
-
-Keep smoke tests shallow. Their job is to catch blank screens, broken routing,
-and obvious integration failures.
+Keep [browser coverage](#browser-coverage) focused on interactions that need
+a rendered page, such as touch controls, nested keyboard events, cross-tab
+storage and narrow-screen overflow. Use synthetic responses and isolated
+contexts when extending the suite.
 
 ### 6. End-To-End Workflows
 
