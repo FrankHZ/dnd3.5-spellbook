@@ -711,6 +711,20 @@
       "requiresSqlite": true,
       "writeCapable": false
     },
+    "domain-sources:import": {
+      "module": "rules",
+      "lifecycle": "maintained-local",
+      "requiresLocalData": true,
+      "writeCapable": true,
+      "requiresSqlite": true
+    },
+    "domain-sources:test": {
+      "module": "rules",
+      "lifecycle": "portable",
+      "requiresLocalData": false,
+      "writeCapable": true,
+      "requiresSqlite": true
+    },
     "class-sources:scan": {
       "module": "rules",
       "lifecycle": "maintained-local",
