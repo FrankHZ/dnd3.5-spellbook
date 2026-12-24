@@ -177,8 +177,10 @@ export function keepSameSpellRelatedPlaceholder<T>(
 
 export default function RelatedSpellsSection({
   spell,
+  enabled = true,
 }: {
   spell: SpellDetailView;
+  enabled?: boolean;
 }) {
   const { t } = useTranslation("spell-detail");
   const { lang, queryKey, name } = useAppI18n();
@@ -189,6 +191,8 @@ export default function RelatedSpellsSection({
     lang === "en" ? "" : (spell.i18n?.name?.trim().replace(/\s+/g, " ") ?? "");
 
   const relatedQuery = useQuery<RelatedSpellsData>({
+    // Wait for the localized name before searching under the new language.
+    enabled,
     queryKey: [
       "spell-related",
       {

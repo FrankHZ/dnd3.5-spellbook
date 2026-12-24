@@ -75,7 +75,7 @@ export function PreparedTable({
               ) : (
                 <div className="divide-y">
                   {resolvedEntries.map(({ entry, spell }) => (
-                    <div key={entry.entryId}>
+                    <div key={entry.entryId} data-book-row>
                       <PreparedTableCell
                         bookId={bookId}
                         entry={entry}

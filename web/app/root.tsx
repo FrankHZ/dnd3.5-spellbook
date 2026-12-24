@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Links,
@@ -38,7 +39,13 @@ function BootstrapBanner() {
   const { t } = useTranslation();
   const boot = useBootstrap(state.includePrestige);
 
-  if (boot.isLoading) {
+  // English skips metaI18n, so the first Chinese refresh has no placeholder.
+  const [hasBootstrapped, setHasBootstrapped] = useState(false);
+  useEffect(() => {
+    if (!boot.isLoading && !boot.error) setHasBootstrapped(true);
+  }, [boot.isLoading, boot.error]);
+
+  if (!hasBootstrapped && boot.isLoading) {
     return <div className="p-4 border-b">{t("bootstrap.loading")}</div>;
   }
   if (boot.error) {

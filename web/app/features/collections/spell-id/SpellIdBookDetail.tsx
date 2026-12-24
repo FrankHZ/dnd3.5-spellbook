@@ -65,11 +65,12 @@ export function SpellIdBookDetail({ book }: { book: SpellIdBook }) {
             <Card className="app-index-surface gap-0 overflow-hidden py-0">
               <CardContent className="divide-y px-0 py-0">
                 {spells.map((sp) => (
-                  <SpellCard
-                    key={sp.id}
-                    spell={sp}
-                    showActions={spellCardDetails === "full"}
-                  />
+                  <div key={sp.id} data-book-row>
+                    <SpellCard
+                      spell={sp}
+                      showActions={spellCardDetails === "full"}
+                    />
+                  </div>
                 ))}
               </CardContent>
             </Card>

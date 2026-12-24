@@ -348,8 +348,15 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
                 />
               )}
 
-              {!batchQuery.isLoading &&
-                (!batchQuery.isError || spells.length > 0) && (
+              {batchQuery.missingIds.length > 0 && (
+                <StatusCard
+                  description={t("spells.missing-ids", {
+                    ids: batchQuery.missingIds.join(", "),
+                  })}
+                />
+              )}
+
+              {spells.length > 0 && (
                 <PreparedTable
                   bookId={book.id}
                   columns={columns}

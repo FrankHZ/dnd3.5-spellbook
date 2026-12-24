@@ -19,7 +19,7 @@ const book = {
   publicationCategory: "core" as const,
 };
 const caster = { id: 7, slug: "weaver", name: "Weaver", prestige: false };
-const spell: SpellDetailView = {
+export const spell: SpellDetailView = {
   id: 42,
   slug: "opal",
   name: "Opal Ray",
