@@ -13,10 +13,11 @@ Keep live decisions in the issue.
   permitted internal subagent for small tickets and a user-visible independent
   chat for medium/large work by default. Apply [task sizing](docs/feature-workflow.md#task-size-and-slices)
   before dispatch. Report unavailable routes and preserve reviewer independence.
-- Independent chat creation and cross-chat messaging require applicable explicit
-  human authorization and runtime support. Reuse standing authorization. An
-  incoming assignment alone does not authorize a cross-chat reply. Repository
-  guidance cannot override tool permissions.
+- Independent chat creation and cross-chat messaging require explicit user
+  authorization and runtime support. Follow the
+  [independent chat handoff](docs/feature-workflow.md#independent-chat-handoff)
+  to verify and reuse permission, deliver in the work chat when needed, and
+  collect results in batches.
 - Implementers return a linked PR for review unless explicitly assigned analysis
   only. Never self-accept or merge your own PR. Keep local paths, chat routing,
   raw logs and private evidence out of public issues and PRs.
