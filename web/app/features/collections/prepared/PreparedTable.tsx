@@ -12,24 +12,35 @@ export function PreparedTable({
   columns,
   byId,
   mode,
+  showEmptyLevels = true,
   rowMinHeight = DEFAULT_PREPARED_ROW_MIN_HEIGHT,
 }: {
   bookId: string;
   columns: PreparedEntry[][];
   byId: Map<number, SpellItemView>;
   mode: PreparedViewMode;
+  showEmptyLevels?: boolean;
   rowMinHeight?: string;
 }) {
   const { t } = useTranslation("collections");
+  const levelGroups = Array.from({ length: 10 }, (_, level) => ({
+    level,
+    resolvedEntries: (columns[level] ?? []).flatMap((entry) => {
+      const spell = byId.get(entry.spellId);
+      return spell ? [{ entry, spell }] : [];
+    }),
+  }));
+  const nonEmptyGroups = levelGroups.filter(
+    (group) => group.resolvedEntries.length > 0,
+  );
+  const visibleGroups =
+    !showEmptyLevels && nonEmptyGroups.length > 0
+      ? nonEmptyGroups
+      : levelGroups;
 
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      {Array.from({ length: 10 }, (_, level) => {
-        const resolvedEntries = (columns[level] ?? []).flatMap((entry) => {
-          const spell = byId.get(entry.spellId);
-          return spell ? [{ entry, spell }] : [];
-        });
-
+      {visibleGroups.map(({ level, resolvedEntries }) => {
         return (
           <Card key={level} className="app-work-section gap-0 overflow-hidden py-0">
             <CardHeader className="border-b px-4 py-3 [.border-b]:pb-2">

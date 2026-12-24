@@ -149,7 +149,7 @@
 
   --accent-foreground: var(--app-binding-strong);
 
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.5 0.185 24);
 
   --border: var(--app-rule);
 
@@ -305,12 +305,12 @@
   color: var(--app-binding-strong);
 }
 
-.app-page-header {
+.app-page-header-heading {
   position: relative;
   padding-left: 1rem;
 }
 
-.app-page-header::before {
+.app-page-header-heading::before {
   position: absolute;
   inset-block: 0.25rem;
   left: 0.25rem;
@@ -318,6 +318,18 @@
   border-radius: 999px;
   background: var(--app-binding);
   content: "";
+}
+
+.app-destructive-outline {
+  border-color: color-mix(in oklch, var(--destructive) 38%, var(--app-rule));
+  color: var(--destructive);
+}
+
+.app-destructive-outline:hover:not(:disabled),
+.app-destructive-outline:focus-visible:not(:disabled) {
+  border-color: color-mix(in oklch, var(--destructive) 56%, var(--app-rule));
+  background: color-mix(in oklch, var(--destructive) 9%, var(--card));
+  color: var(--destructive);
 }
 
 .app-page-title,
@@ -453,6 +465,51 @@
 
 .app-work-section > [data-slot="card-header"] {
   background: color-mix(in oklch, var(--card) 88%, var(--muted));
+}
+
+.app-slot-ready {
+  background: var(--card);
+  transition: background-color 150ms ease;
+}
+
+.app-slot-ready:hover {
+  background: color-mix(in oklch, var(--app-binding-soft) 55%, var(--card));
+}
+
+.app-slot-used {
+  background: color-mix(in oklch, var(--destructive) 9%, var(--muted));
+  transition: background-color 150ms ease;
+}
+
+.app-slot-used:hover {
+  background: color-mix(in oklch, var(--destructive) 14%, var(--muted));
+}
+
+.app-slot-reserved {
+  background: color-mix(in oklch, oklch(0.84 0.1 82) 22%, var(--card));
+  box-shadow: inset 2px 0 0 oklch(0.68 0.12 78);
+  transition: background-color 150ms ease;
+}
+
+.app-slot-reserved:hover {
+  background: color-mix(in oklch, oklch(0.84 0.1 82) 30%, var(--card));
+}
+
+.app-row-trailing-action {
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+
+@media (min-width: 40rem) and (hover: hover) and (pointer: fine) {
+  .app-row-trailing-action {
+    opacity: 0;
+  }
+
+  .group:hover .app-row-trailing-action,
+  .group:focus-within .app-row-trailing-action,
+  .app-row-trailing-action:focus-visible {
+    opacity: 1;
+  }
 }
 
 .app-source-badge {

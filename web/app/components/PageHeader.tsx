@@ -20,7 +20,7 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="min-w-0 space-y-1">
+      <div className="app-page-header-heading min-w-0 space-y-1">
         <h1 className="app-page-title text-lg font-semibold leading-7">
           {title}
         </h1>

@@ -165,7 +165,8 @@ export function SpellIdBookJsonActions({ book }: { book: SpellIdBook }) {
         <TooltipTrigger asChild>
           <Button
             size="sm"
-            variant="destructive"
+            variant="outline"
+            className="app-destructive-outline"
             onClick={() => openImportPicker("replace")}
             disabled={isImporting}
           >
@@ -180,7 +181,8 @@ export function SpellIdBookJsonActions({ book }: { book: SpellIdBook }) {
       </Tooltip>
       <Button
         size="sm"
-        variant="destructive"
+        variant="outline"
+        className="app-destructive-outline"
         onClick={onClear}
         disabled={isImporting || book.spellIds.length === 0}
       >

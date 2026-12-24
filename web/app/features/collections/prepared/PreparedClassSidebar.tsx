@@ -1,7 +1,6 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import { Badge } from "~/components/ui/badge";
 import {
   Card,
   CardAction,
@@ -51,26 +50,6 @@ function useIsDesktop() {
   }, []);
 
   return isDesktop;
-}
-
-function PreparedTypePill({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "rounded-sm border-border/70 bg-background/80 px-1.5 py-0 text-[11px] font-medium text-muted-foreground",
-        className,
-      )}
-    >
-      {children}
-    </Badge>
-  );
 }
 
 export function PreparedClassAndDomainSidebar({
@@ -144,9 +123,11 @@ export function PreparedClassAndDomainSidebar({
 
         {!collapsed && (
           <Card id={sidebarId} className="app-side-card">
-            <CardHeader className="app-side-card-header">
-              <CardTitle>{t("prepared.sidebar.title")}</CardTitle>
-              <CardDescription>
+            <CardHeader className="app-side-card-header gap-1 py-2.5">
+              <CardTitle className="text-sm font-semibold">
+                {t("prepared.sidebar.title")}
+              </CardTitle>
+              <CardDescription className="text-xs leading-4">
                 {t("prepared.sidebar.description")}
               </CardDescription>
               <CardAction>
@@ -154,7 +135,7 @@ export function PreparedClassAndDomainSidebar({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8 shrink-0"
+                  className="size-7 shrink-0"
                   aria-label={t("prepared.sidebar.hide")}
                   aria-expanded={true}
                   aria-controls={sidebarId}
@@ -184,16 +165,16 @@ export function PreparedClassAndDomainSidebar({
                     {selected.map((opt) => (
                       <div
                         key={`selected-${opt.type}-${opt.id}`}
-                        className="app-compact-row flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-sm"
+                        className="app-compact-row flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-sm"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <PreparedTypePill>
-                              {opt.type === "class"
-                                ? t("common.class")
-                                : t("common.domain")}
-                            </PreparedTypePill>
-                            <div className="min-w-0 wrap-anywhere">{opt.name}</div>
+                          <div className="min-w-0 wrap-anywhere font-medium text-foreground">
+                            {opt.name}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {opt.type === "class"
+                              ? t("common.class")
+                              : t("common.domain")}
                           </div>
                         </div>
 
@@ -237,23 +218,20 @@ export function PreparedClassAndDomainSidebar({
                     {filteredCandidates.map((candidate) => (
                       <div
                         key={`candidates-${candidate.type}-${candidate.id}`}
-                        className="app-compact-row flex items-stretch justify-between gap-2 rounded-md border px-2 py-1 text-sm"
+                        className="app-compact-row flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-sm"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-stretch gap-2">
-                            <PreparedTypePill className="self-stretch">
-                              {candidate.type === "class"
-                                ? t("common.class")
-                                : t("common.domain")}
-                            </PreparedTypePill>
-                            <div className="min-w-0 flex-1">
-                              <div className="wrap-anywhere">{candidate.name}</div>
-                              <div className="text-xs text-muted-foreground">
-                                {t("prepared.sidebar.occurrence-count", {
-                                  count: candidate.count,
-                                })}
-                              </div>
-                            </div>
+                          <div className="wrap-anywhere font-medium text-foreground">
+                            {candidate.name}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {candidate.type === "class"
+                              ? t("common.class")
+                              : t("common.domain")}
+                            {" · "}
+                            {t("prepared.sidebar.occurrence-count", {
+                              count: candidate.count,
+                            })}
                           </div>
                         </div>
 
