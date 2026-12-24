@@ -34,6 +34,9 @@ These documents describe durable current behavior and operating constraints.
 
 ## Task-Specific References
 
+The [v1.5 release notes draft](releases/v1.5/README.md) covers changes
+since v1.4.0.
+
 The [v1.4 content acceptance snapshot](releases/v1.4/ACCEPTANCE.md) records the
 delivered SC HTML and database scope, production evidence, and known exclusions.
 It does not certify complete corpus QA. Published tags and release notes live in
@@ -45,7 +48,7 @@ Its [resumption safeguards](releases/v1.4/phb-source-and-errata-plan.md#paused-w
 remain applicable to an explicitly authorized resumption; they are not a dice
 intake or normal startup prerequisite.
 
-Existing files under `releases/` and `mvp/` are historical plans and acceptance
+Historical files under `releases/` and `mvp/` are plans and acceptance
 evidence, not current work queues or automatic authority over current topic
 docs. Do not update frozen history to track later work. Keep commands and
 technical contracts in their owning topic; do not copy issue status into docs.
