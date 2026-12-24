@@ -239,39 +239,6 @@ function SourceCreditNote({
   return <>{t("credits.english.imarvin-note")}</>;
 }
 
-function RightsSection() {
-  const { t } = useTranslation("about");
-  const privacyId = useId();
-
-  return (
-    <Card className="app-utility-section">
-      <CardHeader className="app-utility-section-header">
-        <h2 className="font-semibold">{t("rights.title")}</h2>
-      </CardHeader>
-      <CardContent className="app-utility-section-content space-y-3 text-sm leading-6">
-        <p>{t("rights.license")}</p>
-        <div className="space-y-1">
-          <h3 className="font-medium">{t("rights.request")}</h3>
-          <p>{t("rights.instructions")}</p>
-          <p id={privacyId} className="text-muted-foreground">
-            {t("rights.privacy")}
-          </p>
-        </div>
-        <a
-          aria-describedby={privacyId}
-          className="inline-flex items-center gap-1 font-medium underline underline-offset-4"
-          href={`${REPOSITORY_URL}/issues/new`}
-          rel="noreferrer"
-          target="_blank"
-        >
-          {t("rights.link")}
-          <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-        </a>
-      </CardContent>
-    </Card>
-  );
-}
-
 function CreditsSection() {
   const { t } = useTranslation("about");
 
@@ -463,7 +430,8 @@ export default function AboutVersionPage() {
         title={t("page.title")}
         description={
           <>
-            {t("page.description")}
+            <p>{t("page.description")}</p>
+            <p>{t("page.license")}</p>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
               <div className="inline-flex items-center gap-1.5">
                 <span>{t("page.author")}</span>
@@ -492,7 +460,6 @@ export default function AboutVersionPage() {
         }
       />
 
-      <RightsSection />
       <AboutTabs
         apiBaseUrl={apiBaseUrl}
         frontendMetadata={frontendMetadata}

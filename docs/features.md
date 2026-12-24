@@ -455,10 +455,9 @@ Current behavior:
 - `/about` shows frontend build metadata from `VITE_SPELLBOOK_*` build-time
   variables; Workers Builds exports its `WORKERS_CI_*` metadata into those
   variables during production builds
-- the unofficial project notice and code/content licensing distinction appear
-  above both tabs, independent of API availability. Correction and removal
-  requests use public GitHub Issues, with account and privacy guidance before
-  the link
+- the page header identifies the project as unofficial and distinguishes the
+  MIT license for code from rights in game materials, translations and community
+  compilations, even when the API is unavailable
 - Status and Credits are separated into tabs so deployment diagnostics do not
   compete with source acknowledgements
 - the page identifies the frontend hosting surface and the configured API
