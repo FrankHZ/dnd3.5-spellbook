@@ -50,6 +50,7 @@ import {
   type LegacyRulesContentInput,
 } from "../rules-content/normalize";
 import {
+  MECHANIC_TYPES,
   normalizeMechanicValue,
   validateMechanicDisplayValue,
 } from "../rules-content/mechanics";
@@ -742,6 +743,65 @@ const tests: TestCase[] = [
     },
   },
   {
+    name: "whole mechanic phrases preserve filter classification and reject extra conditions",
+    run: () => {
+      for (const field of MECHANIC_TYPES) {
+        const value = normalizeMechanicValue(field, " SEE  TEXT ");
+        assert.equal(value.normalizedText, "See text");
+        assert.equal(value.displayCoverage, "complete");
+        assert.deepEqual(validateMechanicDisplayValue(value), []);
+        assert.equal(normalizeMechanicValue(field, "See text or below").normalizedText, null);
+      }
+      for (const [field, raw, category] of [
+        ["target", "You", "text"],
+        ["target", "One creature", "creature"],
+        ["target", "Creature touched", "creature"],
+        ["target", "One living creature", "creature"],
+        ["target", "Living creature touched", "creature"],
+        ["target", "Weapon touched", "text"],
+        ["target", "Caster", "text"],
+        ["effect", "Ray", "ray"],
+        ["effect", "Magical sensor", "text"],
+        ["effect", "One summoned creature", "creature"],
+        ["area", "Cone", "text"],
+        ["area", "Cone-shaped burst", "burst"],
+        ["area", "Cone-shaped emanation", "emanation"],
+        ["range", "Melee attack", "special"],
+        ["range", "Personal or touch", "personal"],
+        ["range", "Personal and touch", "personal"],
+      ] as const) {
+        const value = normalizeMechanicValue(field, raw);
+        assert.equal(value.category, category);
+        assert.equal(value.displayCoverage, "complete");
+        assert.equal(value.normalizedText, raw);
+        assert.deepEqual(validateMechanicDisplayValue(value), []);
+        assert.equal(normalizeMechanicValue(field, raw + " or more").normalizedText, null);
+      }
+      for (const [field, raw] of [
+        ["target", "Ray"],
+        ["area", "One creature"],
+        ["effect", "Cone"],
+        ["casting_time", "1 action"],
+        ["casting_time", "1 full round"],
+        ["duration", "1 min./level or until discharged"],
+        ["duration", "1 min./2 levels"],
+        ["duration", "1.5 min."],
+      ] as const) {
+        assert.equal(normalizeMechanicValue(field, raw).normalizedText, null);
+      }
+      for (const raw of ["1 round", "1 full-round action"]) {
+        assert.equal(normalizeMechanicValue("casting_time", raw).normalizedText, raw);
+      }
+      assert.equal(normalizeMechanicValue("target", "Creature Touched").normalizedText, "Creature touched");
+      for (const suffix of ["", " (D)", "/level", " / level (D)"]) {
+        assert.deepEqual(
+          normalizeMechanicValue("duration", "10 min." + suffix),
+          normalizeMechanicValue("duration", "10 minutes" + suffix),
+        );
+      }
+    },
+  },
+  {
     name: "mechanics display coverage requires full grammar consumption",
     run: () => {
       const completeDuration = normalizeMechanicValue(
@@ -788,7 +848,7 @@ const tests: TestCase[] = [
       assert.equal(partialTarget.category, "creature");
       assert.equal(partialTarget.displayCoverage, "partial");
 
-      const reviewRange = normalizeMechanicValue("range", "See text");
+      const reviewRange = normalizeMechanicValue("range", "See text for exceptions");
       assert.equal(reviewRange.displayCoverage, "review");
       assert.equal(reviewRange.issueCode, "range.review");
       assert.deepEqual(validateMechanicDisplayValue(reviewRange), []);
@@ -1051,8 +1111,8 @@ const tests: TestCase[] = [
       const audit = auditNormalizedContent(normalized);
       assert.equal(audit.reviewCounts.components, 1);
       assert.equal(audit.issueCounts["component.extra.review"], 1);
-      assert.equal(audit.mechanicDisplayCoverage.complete, 10);
-      assert.equal(audit.mechanicDisplayCoverage.partial, 2);
+      assert.equal(audit.mechanicDisplayCoverage.complete, 12);
+      assert.equal(audit.mechanicDisplayCoverage.partial ?? 0, 0);
       assert.equal(audit.mechanicDisplayCoverage.empty, 4);
     },
   },

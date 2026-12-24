@@ -48,7 +48,44 @@ const RANGE_DEFINITIONS = {
   unlimited: "Unlimited",
 } as const;
 
+const DISPLAY_PHRASES: Partial<Record<MechanicType, string[]>> = {
+  target: [
+    "You",
+    "One creature",
+    "Creature touched",
+    "One living creature",
+    "Living creature touched",
+    "Weapon touched",
+    "Caster",
+  ],
+  effect: ["Ray", "Magical sensor", "One summoned creature"],
+  area: ["Cone", "Cone-shaped burst", "Cone-shaped emanation"],
+  range: ["Melee attack", "Personal or touch", "Personal and touch"],
+};
+
 export function normalizeMechanicValue(
+  mechanicType: MechanicType,
+  raw: string | null | undefined,
+): NormalizedMechanicValue {
+  // Keep the existing classification used by filters, including compound ranges.
+  const parsed = parseMechanic(mechanicType, raw);
+  const text = normalize(raw);
+  const phrase =
+    text === "see text"
+      ? "See text"
+      : DISPLAY_PHRASES[mechanicType]?.find(
+          (value) => value.toLowerCase() === text,
+        );
+  if (!phrase) return parsed;
+  return {
+    ...parsed,
+    normalizedText: phrase,
+    displayCoverage: "complete",
+    issueCode: null,
+  };
+}
+
+function parseMechanic(
   mechanicType: MechanicType,
   raw: string | null | undefined,
 ): NormalizedMechanicValue {
@@ -263,11 +300,12 @@ function parseDuration(raw: string | null | undefined) {
   }
 
   const timedMatch = text.match(
-    /^(\d+) (round|minute|hour|day)s?(\s*\/\s*level)?(?: \(d\))?$/,
+    /^(\d+) ((?:round|minute|hour|day)s?|min\.)(\s*\/\s*level)?(?: \(d\))?$/,
   );
-  if (timedMatch) {
+  if (timedMatch && Number.isSafeInteger(Number(timedMatch[1]))) {
     const amount = Number(timedMatch[1]);
-    const unit = timedMatch[2] ?? "";
+    const unit =
+      timedMatch[2] === "min." ? "minute" : timedMatch[2]!.replace(/s$/, "");
     const perLevel = Boolean(timedMatch[3]);
     return mechanic("timed", {
       amount,

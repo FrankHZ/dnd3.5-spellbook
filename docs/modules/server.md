@@ -106,6 +106,14 @@ totals. `inventoryComplete` is always false. Missing/unknown sources cannot be
 presented as a certified zero. The accepted revision is explicit; private source
 text/evidence is never returned by this endpoint or read at runtime.
 
+Optional `domainSources` reports [activated domain definitions](../operations/import-workflow.md#domain-definitions).
+Each `supported` entry contains `domainId`, canonical `name` and `slug`. A domain
+can occur in multiple books, once per book. Coverage is `bounded-candidates`
+and `inventoryComplete` is false. Omission means unknown, including when
+the migration or activation marker is missing, the stored pair count differs,
+or a book has no confirmed definition. Neither the list nor its length
+determines spell availability, domain filters or complete book totals.
+
 This aggregate uses a fixed number of queries and has no new cache. It does not
 change `/api/classes`: that endpoint continues to derive available filters from
 spell-class relationships in the selected publications. Formal class sources
@@ -164,6 +172,12 @@ saving throw, and spell resistance. Each facet exposes `category`, `amount`,
 duration, saving throw, and spell resistance note flags remain available on
 their facet objects. The legacy rules read source does not infer structured
 mechanics or coverage from raw strings.
+
+Only the detail DTO projects complete personal ranges with an explicit touch
+alternative or conjunction as `personal_or_touch` or `personal_and_touch`.
+These categories let older clients fall back to the whole raw range. Plain
+personal and incomplete ranges keep their stored categories. Search and
+aggregation use the stored `personal` bucket throughout.
 
 Taxonomy vocabulary items include `sourceKind` and `category` metadata. Tome of
 Battle disciplines and maneuver categories are marked as `sourceKind:

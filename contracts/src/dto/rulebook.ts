@@ -71,7 +71,19 @@ export type PublicationClassSource = {
   relation: "class-entry" | "variant" | "reprint";
 };
 
+export type PublicationDomainSource = {
+  domainId: number;
+  name: string;
+  slug: string;
+};
+
 export type PublicationStats = {
+  /** Omitted when unknown. Only positive definition pairs, never a total. */
+  domainSources?: {
+    coverage: "bounded-candidates";
+    inventoryComplete: false;
+    supported: PublicationDomainSource[];
+  };
   rulebookId: number;
   /** Canonical distinct SpellContent.id count; no list/translation duplicates. */
   siteSpellCount: number;
