@@ -444,17 +444,27 @@ The original `rules:content:import` command retains its replacement/dry-run beha
 
 ## Domain Definitions
 
-The [reviewed scope](https://github.com/FrankHZ/dnd3.5-spellbook/issues/783#issuecomment-8040847480)
-authorizes only the fixed definition pairs for books 6 and 86. The private
-file retains its original candidate status. The decision applies to that
-specific Git revision, independently of spell grants, list discrepancies,
-unresolved list types and possible reprints. No book 106 substitution.
+The importer combines the [first definitions](https://github.com/FrankHZ/dnd3.5-spellbook/issues/783#issuecomment-8040847480),
+[additional identities](https://github.com/FrankHZ/dnd3.5-spellbook/issues/802#issuecomment-8046652856),
+and [approved additional books](https://github.com/FrankHZ/dnd3.5-spellbook/issues/804#issuecomment-8046744263).
+Each decision covers only the approved book and domain pairs at its fixed
+Git revision. Files retain candidate status. One domain can occur in several
+books with different powers. Coverage remains partial. Spell grants, spell
+publication, special lists and book 106 cannot supply definitions.
 
-Resolve DB paths from the checkout root. `DATA_REPO_PATH` must select a
-private checkout containing the fixed Git object and matching
-`domain-sources/issue-783/candidate.json`. The sibling private `replay.py`
-takes the absolute DB directory and compares the retained inventory and
-differences with fixed historical inputs and idle, read-only SQLite files.
+Resolve DB paths from the checkout root. `DATA_REPO_PATH` must select one
+private checkout with the pinned Git objects and matching candidate files
+for each issue. The importer verifies 3.5 book and domain identities against
+rules and normalized content. It rejects duplicate pairs. The combined
+marker stores the #783, #802 and #804 revisions in that order joined with
+`+` and the total pair count.
+
+For private evidence replay, use idle, sidecar-free databases. Run each
+private `replay.py` with absolute paths. The #783 script takes the DB
+directory. The #802 script takes the source root then the DB directory and
+requires the first batch still installed. The #804 script takes the DB
+directory then the source root. The additional checks use secondary
+definition pages and retain list discrepancies without repairing grants.
 
 ```powershell
 npm run -w data-tools domain-sources:import -- --rules-db <rules-file> --content-db <content-file>
@@ -466,9 +476,17 @@ The first command checks identities and state without writing. From
 For separately authorized activation, retain the prior content artifact,
 apply the [content migration](../../server/db/content/migrations/20261224000000_add_domain_sources/migration.sql)
 through the normal migration workflow and check again after normalized
-content import. Append `--apply` only for an authorized target. It installs
-the mappings and marker together into empty tables. Exact repeats write
-nothing. Partial, changed or foreign states require investigation.
+content import. Append `--apply` only for an authorized target.
+The importer checks the state again inside its immediate transaction.
+
+- `unmigrated` requires the migration before applying.
+- `empty` installs the full set and marker.
+- `previous` requires the exact first marker and all 97 original pairs.
+  Applying appends only the new pairs and updates the marker atomically.
+- `installed` verifies every pair and the marker. Repeating writes nothing.
+
+Partial, changed or foreign states require investigation. Unexpected extra
+writes or a failed final comparison roll back the transaction.
 Verify `installed` with a fresh check and inspect
 [publication statistics](../modules/server.md). To roll back, reactivate
 the previous verified artifact under the same operational controls.
