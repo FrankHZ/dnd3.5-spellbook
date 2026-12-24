@@ -1,7 +1,9 @@
 import type { ClassListResponse, PublicationStats } from "@dnd/contracts";
 
 // CharacterClass IDs, independent of translation, variants and list availability.
-const phbClasses = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+export const phbClasses: ReadonlySet<number> = new Set([
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+]);
 
 export function classScope(
   available: ClassListResponse | undefined,
