@@ -1,3 +1,4 @@
+import { produce } from "immer";
 import {
   ACTIVE_VERSION,
   type CollectionsState,
@@ -136,6 +137,33 @@ export function loadCollections(): CollectionsState {
 
 export function saveCollections(state: CollectionsState) {
   localStorage.setItem(LS_KEY_COLLECTIONS, JSON.stringify(state));
+}
+
+// Storage events may still be queued when the user acts. Apply just this
+// operation to the latest readable state, outside React's replayable updaters.
+// localStorage does not make overlapping read/modify/write cycles atomic.
+export function updateCollections(edit: (draft: CollectionsState) => void) {
+  const latest = loadCollections();
+  const next = produce(latest, edit);
+  if (next !== latest) saveCollections(next);
+  return next;
+}
+
+export function subscribeCollections(onChange: (state: CollectionsState) => void) {
+  function sync(event: StorageEvent) {
+    if (
+      event.storageArea === localStorage &&
+      (event.key === LS_KEY_COLLECTIONS || event.key === null)
+    ) {
+      // A later write may already have superseded event.newValue.
+      onChange(loadCollections());
+    }
+  }
+
+  window.addEventListener("storage", sync);
+  // Catch changes between the initial render and subscription without saving.
+  onChange(loadCollections());
+  return () => window.removeEventListener("storage", sync);
 }
 
 export function getBook(collections: CollectionsState, bookId: string) {
