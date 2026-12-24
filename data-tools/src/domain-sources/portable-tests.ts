@@ -9,6 +9,9 @@ import {
   firstRevision,
   definitionRevision,
   reprintRevision,
+  issue806Revision,
+  issue807Revision,
+  issue808Revision,
   domainRevision,
   importDomainSources,
 } from "./import";
@@ -45,10 +48,26 @@ const reprints = {
   books: Array.from({ length: 8 }, (_, i) => book(44 + i)),
   rows: Array.from({ length: 31 }, (_, i) => pair(44 + (i % 8), 200 + i)),
 };
+// Two new identities each have a second definition. Include books from the
+// preceding batch so an upgrade cannot infer pending rows from book IDs.
+const additions = (start: number, ids: number[]) => ({
+  ...first,
+  books: [...new Set(ids)].map(book),
+  rows: ids.map((id, i) => pair(id, start + i)),
+});
+const group806 = additions(500, [45, 46, 47, 48, 49, 52, 52, 53, 53]);
+group806.rows.push(pair(52, 500));
+const group807 = additions(509, [54, 54, 55, 55, 56, 56, 56]);
+const group808 = additions(516, [45, 57, 58, 59]);
+group808.rows.push(pair(59, 516));
+const latest = [...group806.rows, ...group807.rows, ...group808.rows];
 const inputs = [
   [783, firstRevision, first],
   [802, definitionRevision, definitions],
   [804, reprintRevision, reprints],
+  [806, issue806Revision, group806],
+  [807, issue807Revision, group807],
+  [808, issue808Revision, group808],
 ] as const;
 const rulesFile = path.join(root, "rules.sqlite");
 let rules = new Database(rulesFile);
@@ -87,11 +106,11 @@ try {
     CREATE TABLE SpellListEntry(listType,ownerLegacyId,ownerName,ownerSlug,rulebookId);
     CREATE TABLE ClassSourceMapping(id);
     INSERT INTO ClassSourceMapping VALUES(42);`);
-  for (const b of [
-    ...books,
-    ...definitions.books,
-    ...reprints.books.slice(4),
-  ]) {
+  const bookIds = new Set(
+    inputs.flatMap(([, , input]) => input.books.map((b) => b.rulebookId)),
+  );
+  assert.equal(bookIds.size, 22);
+  for (const b of [...bookIds].map(book)) {
     rules
       .prepare("INSERT INTO dnd_rulebook VALUES (?,?,?,?)")
       .run(b.rulebookId, b.name, b.slug, b.editionId);
@@ -113,7 +132,11 @@ try {
     oldBook.slug,
     2,
   );
-  for (const r of [...rows, ...extra.slice(0, 17)]) {
+  const domains = new Map(
+    [...rows, ...extra, ...latest].map((r) => [r.domainId, r]),
+  );
+  assert.equal(domains.size, 134);
+  for (const r of domains.values()) {
     rules
       .prepare("INSERT INTO dnd_domain VALUES (?,?,?)")
       .run(r.domainId, r.name, r.slug);
@@ -145,6 +168,14 @@ try {
     assert.throws(() => run(true), /Changed domain input/);
     save();
   }
+  group806.rows[1]!.domainId = 400;
+  save();
+  assert.throws(() => run(true), /Expected third-batch domain/);
+  group806.rows[1]!.domainId = 501;
+  group808.rows[4]!.rulebookId = 45;
+  save();
+  assert.throws(() => run(true), /Duplicate domain pair/);
+  group808.rows[4]!.rulebookId = 59;
   definitions.books.push(oldBook);
   extra[17]!.rulebookId = 60;
   save();
@@ -208,10 +239,22 @@ try {
     db
       .prepare("SELECT * FROM DomainSourceMapping ORDER BY rulebookId,domainId")
       .all();
-  const expected = [...rows, ...extra, ...reprints.rows].sort(
-    (a, b) => a.rulebookId - b.rulebookId || a.domainId - b.domainId,
-  );
+  const ordered = (input: typeof rows) =>
+    input.sort(
+      (a, b) => a.rulebookId - b.rulebookId || a.domainId - b.domainId,
+    );
+  const secondRows = ordered([...rows, ...extra, ...reprints.rows]);
+  const expected = ordered([...secondRows, ...latest]);
+  const secondRevision = [
+    firstRevision,
+    definitionRevision,
+    reprintRevision,
+  ].join("+");
+  assert.equal(secondRows.length, 146);
+  assert.equal(expected.length, 168);
+  const initial = changes();
   assert.equal(run(true).changed, true);
+  assert.equal(changes() - initial, 169);
   assert.deepEqual(mappings(), expected);
   assert.deepEqual(grants(), before);
 
@@ -248,11 +291,43 @@ try {
     changed: true,
     id: 1,
     pairCount: expected.length,
-    handoffRevision: [firstRevision, definitionRevision, reprintRevision].join(
-      "+",
-    ),
+    handoffRevision: inputs.map(([, revision]) => revision).join("+"),
   });
-  assert.equal(changes() - start, extra.length + reprints.rows.length + 1);
+  assert.equal(changes() - start, 72);
+  assert.deepEqual(mappings(), expected);
+
+  // Only the exact 146-pair state may append the final 22 mappings.
+  marker.run(secondRevision, secondRows.length);
+  assert.throws(() => run(true), /Second mappings differ/);
+  db.exec("DELETE FROM DomainSourceMapping WHERE domainId >= 500");
+  marker.run(secondRevision, rows.length);
+  assert.throws(() => run(true), /Unexpected second import/);
+  marker.run(firstRevision, rows.length);
+  assert.throws(() => run(true), /First mappings differ/);
+  marker.run(
+    [firstRevision, reprintRevision, definitionRevision].join("+"),
+    146,
+  );
+  assert.throws(() => run(true), /Unexpected domain import/);
+  marker.run(secondRevision, 146);
+  db.exec(
+    "UPDATE DomainSourceMapping SET rulebookId=42 WHERE domainId=400 AND rulebookId=40",
+  );
+  assert.throws(() => run(true), /Second mappings differ/);
+  db.exec(
+    "UPDATE DomainSourceMapping SET rulebookId=40 WHERE domainId=400 AND rulebookId=42",
+  );
+  db.exec(
+    "CREATE TRIGGER failSecond BEFORE UPDATE ON DomainSourceImport BEGIN SELECT RAISE(ABORT,'second failure'); END",
+  );
+  assert.throws(() => run(true), /second failure/);
+  db.exec("DROP TRIGGER failSecond");
+  assert.deepEqual(mappings(), secondRows);
+  const upgrade = changes();
+  assert.equal(run().state, "second");
+  assert.equal(changes(), upgrade);
+  assert.equal(run(true).changed, true);
+  assert.equal(changes() - upgrade, 23);
   assert.deepEqual(mappings(), expected);
   assert.deepEqual(db.prepare("SELECT * FROM ClassSourceMapping").all(), [
     { id: 42 },
@@ -262,6 +337,15 @@ try {
   assert.equal(run().state, "installed");
   assert.deepEqual(changes(), saved);
   assert.deepEqual(grants(), before);
+  db.exec(
+    "UPDATE DomainSourceMapping SET slug='drift' WHERE domainId=516 AND rulebookId=59",
+  );
+  assert.throws(() => run(true), /mappings differ/);
+  db.exec(
+    "UPDATE DomainSourceMapping SET slug='owner-516' WHERE domainId=516 AND rulebookId=59",
+  );
+  marker.run(secondRevision + "+" + issue806Revision, 168);
+  assert.throws(() => run(true), /Unexpected domain import/);
   db.exec("UPDATE DomainSourceImport SET handoffRevision='other'");
   assert.throws(() => run(true), /Unexpected domain import/);
   db.prepare("UPDATE DomainSourceImport SET handoffRevision=?").run(
