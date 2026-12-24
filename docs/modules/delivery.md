@@ -43,7 +43,7 @@ pull requests and pushes to `main`.
 
 | Job | Checks |
 | --- | --- |
-| Application | `npm run ci:app` checks locales, release metadata, deployment scripts, contracts, server and web. Playwright then runs [browser smoke](web.md#standalone-browser-smoke) against the same build. |
+| Application | `npm run ci:app` checks locales, frontend static rules, release metadata, deployment scripts, contracts, server and web. Playwright then runs [browser smoke](web.md#standalone-browser-smoke) against the same build. |
 | Data tools and review console | `npm run ci:prepare` followed by `npm run ci:data` checks data tools and the console. |
 | Python synthetic tests | Python 3.13 runs both the PDF extraction and domain inventory suites. |
 
