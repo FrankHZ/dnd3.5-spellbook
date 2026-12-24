@@ -1,28 +1,42 @@
 # Feature Map
 
-This document describes the current user-facing feature surface.
+| Player or DM task | Entry point | What you can do | Limit | Details |
+| --- | --- | --- | --- | --- |
+| Player · Find a spell | `/browse`, `/search` | Filter by list and level or search names and text | Shared URLs leave book selection to each browser | [Browse](#browse), [Search](#search) |
+| Player · Save a shortlist | Full card or spell detail → Add to favorites | Review saved spells at `/spellbooks` | One favorite per spell ID | [Favorites](#spellbooks-and-favorites) |
+| Player · Track daily spells | Prepare → `/spellbooks` → Prepared | Add copies, mark uses and reserve entries | You check slot limits and eligibility | [Prepared spells](#prepared-spells) |
+| Player · Back up a book | Open a book at `/spellbooks` | Export JSON and import it in another browser | Replace can discard existing entries | [Import and export](#json-import-and-export) |
+| DM · Set table sources | `/publications` | Choose books and narrow class suggestions | Choices apply locally and cannot enforce campaign rules | [Publications](#publications) |
+| DM · Check a ruling | Open a spell name → `/spells/:id` | Compare mechanics, sources and related versions | Related entries appear only for known matches | [Spell detail](#spell-detail) |
+| Either · Flag a content error | Spell overview → Report an error | Send a private note or copy the draft | Submission requires configured verification | [Reports](#content-reports) |
+| Either · Read in Chinese | `/settings` and language selector | Adjust labels and English comparisons | Missing translations can fall back to English | [Settings](#settings), [Language](#language-and-content-variants) |
+| Either · Consult offline material | Local SC `index.html` | Follow class, domain and alphabetical links | Static reference only | [Offline SC HTML](#offline-sc-html) |
 
-Use it as the stable functional map for maintenance and harness work. The
-[v1.4 content acceptance](releases/v1.4/ACCEPTANCE.md) records the delivered data
-scope and its exclusions; historical release snapshots do not override this map.
+For site status and credits, see [About](#about--status). Each main feature
+section below lists the relevant code. Routes are defined in
+[the route table](../web/app/routes.ts).
+
+See [local storage and API boundaries](#data-backing-boundary) before sharing
+links or moving books.
+
+The [v1.4 content acceptance](releases/v1.4/ACCEPTANCE.md) records the delivered
+data scope and exclusions. Historical snapshots do not override this map.
 
 ## Data Backing Boundary
 
 The user-facing spell, metadata, and localization features are backed by
 prepared rules/content data served through backend APIs.
 
-Current data roles:
+- the content DB holds normalized rules and app-owned overlays such as localized
+  names, rulebook labels and short descriptions. APIs read prepared data, not raw files
+- collections and preferences use browser storage for this site and profile.
+  Clearing site data can erase them. Export each book before switching browsers
+  or devices. The app-state DB has no user-facing features
+- shared Browse and Search links carry URL filters and pagination. The recipient's
+  book selection, card display and collections stay local. Loading spell records
+  and resolving pasted names still require the API
 
-- rules-derived spell content, filter metadata, and rulebook metadata are served
-  from prepared runtime databases, not from raw source files at request time
-- normalized rules-derived runtime content and app-owned overlays such as
-  localized names, rulebook display labels, and short descriptions live in the
-  content DB
-- collection and settings features are browser-local in the current app; the
-  app-state DB has no shipped user-facing feature yet
-
-This file records user-visible behavior. Database ownership, rebuild commands,
-fixture policy, provenance tracking, and deployment activation are documented in
+Database ownership, rebuild commands, fixture policy, provenance tracking, and deployment activation are documented in
 `docs/operations/data-setup.md`, `docs/operations/import-workflow.md`, and `docs/operations/deployment.md`.
 
 ## Browse
@@ -52,16 +66,15 @@ Current behavior:
 - the spell-list area shows a compact shared scope summary with selected
   class/domain filter counts, level, taxonomy filter count, component filter
   count, mechanics filter count, and rulebook scope
-- spell list density follows browser-local Display settings, while full-detail
-  card display is controlled from the Browse sidebar for the current reading
-  context
+- Display settings control list density. The sidebar detail toggle shares one
+  browser preference with Search and Favorites
 - summary spell cards are scan-only; favorite/prepare actions are shown in
   full-detail card mode
 - spell cards can show compact special-component markers such as `M`, `AF`,
   `DF`, or `XP` beside spell names
 - results are paginated
-- pagination controls expose ordinary shareable links that preserve the full
-  active URL scope for copied, new-tab, and non-JavaScript navigation
+- pagination controls expose ordinary shareable links that preserve the active
+  URL filters for copied, new-tab, and non-JavaScript navigation
 - initial and replacement requests show a loading state instead of presenting
   results from the previous visible scope
 - English and Chinese UI/content modes preserve the same response shape
@@ -124,9 +137,8 @@ Current behavior:
   attached Full text button explicitly uses full-text mode
 - the spell-list area uses the same compact scope summary as Browse, including
   active taxonomy, component, mechanics, and selected rulebook scope
-- spell list density follows browser-local Display settings, while full-detail
-  card display is controlled from the Search sidebar for the current reading
-  context
+- Display settings control list density. The sidebar detail toggle shares one
+  browser preference with Browse and Favorites
 - summary spell cards are scan-only; favorite/prepare actions are shown in
   full-detail card mode
 - spell cards can show compact special-component markers such as `M`, `AF`,
@@ -190,6 +202,26 @@ Key code:
 - `server/src/controllers/spells.controller.ts`
 - `server/src/services/spells/spells.service.ts`
 - `server/tests/spells.detail.test.ts`
+
+## Content Reports
+
+On a spell detail page, choose **Report an error** in the overview. Describe
+the problem without personal information. Review the spell ID and link,
+language, displayed name, summary and body sources, and frontend version.
+
+- submitting after verification sends the note and context to a private
+  maintainer inbox without sign-in or collection data. A receipt confirms
+  delivery. Maintainers review corrections separately
+- if submission is unavailable, use **Copy draft** to keep the note and
+  context without the verification token. A failed submission keeps the draft
+  on the current spell and requires fresh verification to retry
+
+Key code:
+
+- `web/app/features/spells/SpellReportDialog.tsx`
+- `web/app/features/spells/spell-report.ts`
+- `server/src/routes/spell-reports.routes.ts`
+- `server/src/services/spell-report.service.ts`
 
 ## Rule Metadata
 
@@ -271,13 +303,16 @@ Current behavior:
   class count. Hover, focus or tap the class count to see details without
   changing selection or grid layout. Cards omit book cover thumbnails so
   missing copyrighted assets never cause 404 requests or layout shifts
+- a spell on a class list establishes availability. The class count on a book
+  card describes confirmed sources for the class itself. These can differ
 - the optional class source switch defaults to off and resets with publication
-  defaults. Browse, Search and prepared recommendations start with the existing
-  `/api/classes` spell availability and prestige scope. Any supported source
-  in the effective rulebooks qualifies via `/api/rulebooks/publication-stats`.
-  PHB classes are exempt. Missing evidence (including older servers) keeps
-  candidates marked unverified. Out-of-scope selections remain active and
-  removable. A separate all-book lookup resolves missing names only.
+  defaults. Browse, Search and prepared recommendations start with classes
+  available through `/api/classes` under the current prestige setting. With
+  the switch on, one confirmed source in the effective books suffices. PHB
+  classes are exempt. Candidates without evidence stay visible as unverified
+- `/api/rulebooks/publication-stats` supplies the source evidence. Existing
+  out-of-scope selections remain active and removable. A separate all-book
+  lookup resolves missing names only
 - users can search publications by title, abbreviation, family, or year, clear
   the active search query in one click, and filter the catalog to selected
   rulebooks only
@@ -299,7 +334,9 @@ Key code:
 
 - `web/app/features/publications/PublicationScopePage.tsx`
 - `web/app/features/publications/PublicationCard.tsx`
-- `web/app/api/publications.ts`
+- `web/app/bootstrap/usePublicationStats.ts`
+- `web/app/bootstrap/useClassScope.ts`
+- `web/app/bootstrap/class-scope.ts`
 - `web/app/features/publications/publication-groups.ts`
 - `web/app/routes/publications.tsx`
 - `web/app/api/bootstrap.ts`
@@ -309,20 +346,16 @@ Key code:
 
 ## Spellbooks And Favorites
 
-Users can keep local spell-id based collections for favorites and spellbooks.
+Open `/spellbooks` to choose **Favorite** or **Prepared**. Each book links to
+`/spellbooks/:id` and shows its saved count in the directory.
 
-Current behavior:
-
-- collections are browser-local state
-- spell-id books store spell ids
-- books can fetch spell summaries in batches
-- JSON export uses a flat payload with `schemaVersion`, `exportedAt`, and
-  `favoriteSpellIds`
-- JSON import supports explicit merge and replace actions
-- imported ids are normalized to positive unique integers
-- ids missing from the API are excluded from persistence
-- spell-id books expose a clear action
-- spell-id book spell cards follow browser-local Display settings
+- toggle a favorite from spell detail or a full card. The book stores unique
+  spell IDs and loads their current summaries in batches
+- **Show more information** switches between summary and full cards across
+  Favorites, Browse and Search. Both link to spell detail. Only full cards
+  show favorite and prepare actions
+- clearing Favorites removes its saved IDs. Prepared copies belong to a
+  separate book. See [JSON import and export](#json-import-and-export) for backup
 
 Key code:
 
@@ -339,25 +372,39 @@ Key code:
 
 ## Prepared Spells
 
-Users can manage prepared-spell collections by class and spell level.
+Use **Prepare** on spell detail or a full card to add one unused copy to
+the active prepared book. Repeating the action adds independent copies.
+This is a basic tracker. Players decide which spells and slots are legal.
 
-Current behavior:
-
-- prepared books are browser-local state
-- prepared entries can be organized by class and level
-- users can bulk paste spell names and resolve them through the backend
-- users can import and export prepared-book JSON
-- the prepared view uses responsive per-level cards
-- main prepared actions live in a sticky floating action bar
-- loading and batch-error states avoid showing misleading empty level grids
-- simple and advanced copy actions stay unavailable until every prepared spell
-  has loaded successfully; blank or incomplete TSV output is never reported as
-  a successful copy
+- bulk paste resolves names against the selected books. Review ambiguous
+  matches and add the chosen results. Unresolved names add no entries
+- select classes or domains to group entries by the lowest matching level.
+  With no match, the calculation uses the lowest available level. Metamagic
+  adjusts that level. An explicit level override takes precedence
+- in **Normal** mode, select an unlocked entry to mark it used or undo a use.
+  **Reset used** restores all used copies in the book and leaves reservations
+  intact
+- in **Edit** mode, change a copy's display name, notes, metamagic or level,
+  remove it, or lock it as reserved. Reserved copies ignore normal use toggles.
+  Unlocking returns the copy to unused
+- the sticky toolbar can show empty levels in the responsive card layout.
+  Loading and batch errors have
+  separate states so an incomplete grid does not look like an empty book
+- simple copy puts names in level columns as tab-separated text (TSV).
+  Detailed copy includes IDs, names, levels, prepared and used counts,
+  adjustments and notes. It can group matching rows. Use JSON to preserve
+  individual reservations
+- both copy options require a nonempty book and successfully loaded spell
+  records for every entry. Blank or incomplete TSV cannot count as a successful copy
 
 Key code:
 
 - `web/app/features/collections/prepared/PreparedBookDetail.tsx`
 - `web/app/features/collections/prepared/PreparedTable.tsx`
+- `web/app/features/collections/prepared/PreparedTableCell.tsx`
+- `web/app/features/collections/prepared/PreparedEntryEditDialog.tsx`
+- `web/app/features/collections/prepared/prepared-derivation.ts`
+- `web/app/features/collections/prepared/prepared-copy.ts`
 - `web/app/features/collections/prepared/BulkPasteDialog.tsx`
 - `web/app/features/collections/prepared/prepared-json-export.ts`
 - `web/app/features/collections/prepared/prepared-import-model.ts`
@@ -367,16 +414,19 @@ Key code:
 
 ## JSON Import And Export
 
-Users can move local collection data through JSON files.
+Export each book separately. JSON saves IDs and book data. Spell text and
+site preferences stay outside the file. Use the matching book's import action.
 
-Current behavior:
-
-- spell-id books support JSON import/export
-- prepared books support JSON import/export
-- import validates schema and payload shape
-- import filters invalid values
-- import validates candidate spell ids against the API before saving
-- toast feedback is used for success and failure states
+- The Favorites export uses `schemaVersion`, `exportedAt` and `favoriteSpellIds`.
+  IDs are normalized to unique positive integers. Merge keeps existing IDs
+  and adds new ones. Replace keeps only imported IDs
+- Prepared exports `preparedEntries` and `resolutionPrefs` with book metadata.
+  Import replaces entries and class/domain selections together. Separate
+  copies of one spell retain their individual states
+- both importers check the schema version and required array, normalize values
+  and check candidate spell IDs against the API. Invalid entries and missing
+  IDs are skipped and reported. **Export before replacing** because a valid
+  file can leave the book empty after filtering
 
 Key code:
 
@@ -428,8 +478,8 @@ Current behavior:
 - the Settings page contains no rulebook tabs, entries, selectors, or display
   controls; publication scope is owned by `/publications`
 - Display settings control compact versus comfortable spell-list density
-- Browse and Search sidebars expose the browser-local summary/full-detail spell
-  card toggle for context-specific scanning
+- Browse, Search and Favorites share a browser-local card detail toggle
+- Class settings control whether prestige classes are included in selectors
 - Chinese Display settings control English comparison text for spell names,
   class/domain labels, and other filter labels
 - selected rulebooks affect browse/search behavior and are managed from
@@ -510,10 +560,14 @@ Key code:
 
 ## Offline SC HTML
 
-The local exporter produces Chinese pages suitable for replacing the SC section
-of a CHM: class lists grouped by spell level, complete accepted domain lists and
-powers, and A–Z body pages with stable spell anchors. Spell titles retain English
-names and links to the website. These are grouped pages, not one page per spell.
+Open `index.html` in a local Spell Compendium (SC) export. Follow class lists
+by level, domain lists and powers, or A–Z pages by English spell name. The
+grouped Chinese pages retain English names and stable spell anchors. Domain
+lists mark verified SC membership with †.
+
+These static pages can supply a CHM chapter. Local navigation works within
+the export. Website links require a connection. The export does not include
+the site's interactive filters, saved books or reporting form.
 
 Cross-book domain entries retain their accepted version bindings; they do not
 extend full-body QA to those books. Generated source-bearing HTML remains outside
