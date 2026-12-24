@@ -24,6 +24,7 @@ Production topology:
 The canonical deployment assets are tracked in:
 
 - `docs/deployment-scripts/deploy-backend.sh`
+- `docs/deployment-scripts/deployment-db.sh` (shared DB operations and retention)
 - `docs/deployment-scripts/deploy-web.sh` (legacy same-origin fallback only)
 - `docs/deployment-scripts/update-db.sh`
 - `docs/deployment-scripts/apply-nginx-site.sh`
@@ -49,8 +50,8 @@ script. It is not a second deployment implementation.
 Supported behavior:
 
 - runs portable validation by default
-- uploads the reviewed `deploy-backend.sh` from the workflow checkout to a
-  run-specific remote `/tmp` path
+- uploads `deploy-backend.sh` and `deployment-db.sh` from the reviewed
+  checkout to a private per-run remote directory under `/tmp`
 - passes the validated `$GITHUB_SHA` as the required deploy commit and rejects
   a different remote `HEAD`
 - writes backend deploy metadata for `GET /api/status/app`
@@ -156,10 +157,8 @@ Configure Workers Builds through Git integration with:
   - `VITE_API_BASE_URL=https://api.d20spellcodex.com`
 
 The deploy workflow does not depend on the persistent `~/deploy-backend.sh`
-copy: every run uploads and executes the reviewed helper from its own checkout,
-then removes that temporary copy. Persistent remote helper copies remain for
-manual operator use and should still be synced when their tracked sources
-change.
+copy. Each run uses its own helper pair and removes both temporary scripts.
+Sync persistent copies separately for manual use.
 
 Database deployment is intentionally not a GitHub Actions target yet. The
 current DB update path still depends on operator-controlled SQLite file uploads
@@ -167,9 +166,9 @@ to `~/data/`, so it should stay manual until the v3.5 content DB / app-state DB
 redesign defines a safer release artifact and activation model.
 
 The v3.5 normalized rules-content work does not change that boundary. GitHub
-Actions deploys backend code only. Data-bearing SQLite files remain
-operator-owned artifacts; do not add generated DB uploads to CD until a
-separate artifact and rollback model is accepted.
+Actions does not upload databases. Its backend helper still consumes uploads
+already on the host. Inspect `~/data` before dispatch. Database uploads remain
+operator-controlled until a separate artifact and rollback model is accepted.
 
 ## Remote Script Sync Policy
 
@@ -184,6 +183,7 @@ your machine can keep its actual SSH alias private.
 Current remote targets:
 
 - `~/deploy-backend.sh`
+- `~/deployment-db.sh` (required beside both DB entry points)
 - `~/deploy-web.sh` (legacy same-origin fallback only)
 - `~/update-db.sh`
 - `~/apply-nginx-site.sh`
@@ -193,6 +193,7 @@ Current remote targets:
 Example:
 
 ```bash
+scp docs/deployment-scripts/deployment-db.sh remote:~/deployment-db.sh
 scp docs/deployment-scripts/deploy-backend.sh remote:~/deploy-backend.sh
 scp docs/deployment-scripts/update-db.sh remote:~/update-db.sh
 scp docs/deployment-scripts/apply-nginx-site.sh remote:~/apply-nginx-site.sh
@@ -206,8 +207,15 @@ Copy-Item .env.example .env
 pwsh -NoLogo -NoProfile -File docs/deployment-scripts/sync-remote-scripts.ps1
 ```
 
-There is no automatic sync for these persistent manual copies in the current
-operator-managed workflow.
+Sync the shared file and both callers from one revision while idle. Check
+that both entry points are executable before direct invocation or use Bash.
+Use the same deployment account (and home) for Actions, manual runs and
+backup review.
+Use canonical absolute paths with separate checkout, runtime and upload
+directories. All three operations take the exclusive directory lock
+`~/.spellbook-deploy.lock`. After an interruption, check for running jobs,
+staged files and incomplete recovery before using `rmdir` on an abandoned
+empty lock. Never run uploads, repairs or script sync during deployment.
 
 ## Nginx Site Config
 
@@ -301,7 +309,7 @@ This document uses `remote` as a placeholder SSH host alias.
 Examples such as:
 
 ```bash
-ssh remote "./deploy-backend.sh"
+ssh remote "bash ~/deploy-backend.sh <accepted-merged-commit-sha>"
 ```
 
 assume you have an SSH config entry or equivalent host setup for your actual
@@ -730,11 +738,24 @@ is needed when updating the rules read/rollback baseline; ordinary content
 updates must not upload or replace `app-state.sqlite`. App-state replacement
 requires its own explicit authorization and migration procedure.
 
-Both deployment helpers activate every recognized incoming DB file, including
-files left by an earlier upload. Inspect the incoming directory before running
-either helper, or use `SPELLBOOK_INCOMING_DATA_DIR` to select a directory
-containing only this release's accepted files. Do not leave an app-state input
-in that directory during a content release.
+Both helpers process every recognized file in `~/data` or the dedicated
+absolute directory selected by `SPELLBOOK_INCOMING_DATA_DIR`. Either location
+is a **disposable upload inbox**. Only put this release's accepted copies
+there. Keep originals, recovery sets, credentials and unrelated DBs elsewhere.
+Avoid links, nested runtime/checkout paths and concurrent writers. Supply
+either `content.sqlite` or legacy `app.db`. Supplying both stops deployment
+to prevent the older fallback surfacing on the next run. Never leave
+`app-state.sqlite` in the inbox during a content release.
+
+After successful activation and smoke (or an unchanged DB-only run), both
+helpers consume the rules and content copies, including byte-identical inputs.
+App-state uploads require separate manual handling. Failure or rollback
+leaves uploads for investigation. A changed file or failed cleanup warns
+without rolling back a healthy service. Inspect warnings, any private
+`.spellbook-hold.*` directory and the inbox before another run. Isolate
+leftovers, verify their identity against the original artifacts and only
+re-upload copies intended for the next run. When both a held file and a new upload exist,
+keep them separate until you have verified each one.
 
 Before uploading a content DB intended for default normalized spell reads, run
 the local gates:
@@ -760,7 +781,7 @@ ssh remote "./update-db.sh"
 
 If the release also requires new backend readers or schema columns, use the
 existing combined deployment path after uploading the accepted DBs and syncing
-the reviewed `deploy-backend.sh`:
+the reviewed `deploy-backend.sh` and `deployment-db.sh` together:
 
 ```bash
 ssh remote "bash ~/deploy-backend.sh <accepted-merged-commit-sha>"
@@ -870,23 +891,66 @@ incoming content DB filename when `~/data/content.sqlite` is absent.
 
 ### Backup Retention
 
-`update-db.sh` and `deploy-backend.sh` create timestamped backups next to the
-target DB before replacement. Keep enough backups for the current release
-window, then prune intentionally so `/opt/spellbook/data` does not grow without
-bound.
+Both helpers print a `DB run` stamp and write checkpointed rollback files
+beside the active DBs. **Smoke does not accept data.** Activation never prunes
+backups. Record the stamp and the compatible previous code revision privately.
+Skip cleanup whenever verification, historical evidence or recovery is uncertain.
 
-Current operator policy:
+1. Verify the running commit and the [DB status and metadata](#activate-on-remote)
+   against the accepted release, including the rules baseline and content
+   provenance. Complete the release's functional checks. Identify the latest
+   **verified compatible** rules and content rollback files. Confirm each
+   was checkpointed and passes integrity and role checks. A matching filename
+   alone cannot establish compatibility.
+2. On the host preview with the current replacement stamp, then the two
+   verified backup suffixes (rules first). Historical suffixes can differ.
+   If one role has never been backed up, use `active` for that role only after
+   verifying the unchanged active counterpart. If no DB was replaced, skip
+   this step or use the last replacement's rollback stamp.
+3. For each `Review` line verify that the exact file was script-created, its
+   associated release was accepted and it is no longer needed. Never select
+   a manual copy, unresolved release or required recovery file. Pass only
+   those individual tokens back with `apply-accepted`. Do not pipe the list
+   into the command. Omitting the apply step retains everything.
 
-- keep at least the latest successful backup for each DB role
-- keep backups from recent manual deploy/update work until the release has been
-  accepted
-- prune older `*.bak.YYYYMMDDTHHMMSSZ` files manually after confirming the
-  active DB status endpoint matches the accepted local metadata
+```bash
+# Example suffixes only. Use your own verified stamps and exact Review token.
+current=20261205T120000Z.500
+rules=20261201T100000Z
+content=20261201T100001Z
+bash ~/deployment-db.sh preview "$current" "$rules" "$content"
+read -r -p "Verified Review token: " review_token
+bash ~/deployment-db.sh apply-accepted "$current" "$rules" "$content" "$review_token"
+```
+
+The command scans only direct, regular, single-link `spellbook.db` and
+`content.sqlite` backups named `.bak.YYYYMMDDTHHMMSSZ` with an optional
+numeric PID. It skips SQLite sidecars and files with sidecars. It protects
+the latest two UTC seconds per role (including ties), the current run, the
+newest common run and the verified pair. Apply recomputes protections and
+checks preview identities before removing any selected files. On drift or
+failure inspect the reported file and any `.spellbook-hold.*`, then preview
+again. Earlier removals can already have completed.
+
+For recovery, stop further releases, preserve evidence and verify the retained
+pair with its matching backend revision. With the required deployment and DB
+write authorization, copy the backups into an empty upload directory under
+their normal incoming names. Follow [activation](#activate-on-remote) with
+compatible code, then repeat metadata and functional checks. Never move the
+only rollback copies or include app-state in this procedure.
+
+Replay locally with `npm run test:deployment-scripts` using synthetic files
+and stubbed host commands. No production access is required.
 
 ## Backend Deployment
 
 The backend deployment script handles code sync and can also replace databases
 from `~/data` if new DB files were uploaded before the deploy.
+
+All npm build steps use a fresh private `~/.spellbook-npm.*` cache. The build
+subshell removes its own cache on exit, including failed builds. A cleanup
+warning or interrupted process requires inspection of that run's directory.
+Leave shared npm caches, logs, dependencies and credentials untouched.
 
 On small hosts, backend TypeScript builds can need more heap than Node infers
 from the machine default. `deploy-backend.sh` uses
@@ -1039,9 +1103,8 @@ It is not yet meant to provide:
 ## Deferred Security Hardening
 
 The current deployment has API header/CORS defaults, private DB provenance by
-default, explicit GitHub workflow permissions, pinned-host-key support, and a
-manual backup-retention policy. It is still not a hardened stable-release
-posture.
+default, explicit GitHub workflow permissions, pinned-host-key support and
+operator-approved backup retention. Further hardening remains open.
 
 Treat these as follow-up operations work:
 

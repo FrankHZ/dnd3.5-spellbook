@@ -15,11 +15,6 @@ SMOKE_URL="${SPELLBOOK_SMOKE_URL:-http://127.0.0.1:3000/api/rulebooks}"
 SMOKE_RETRIES="${SPELLBOOK_SMOKE_RETRIES:-5}"
 SMOKE_DELAY_SECONDS="${SPELLBOOK_SMOKE_DELAY_SECONDS:-2}"
 
-RULES_DB_NAME="spellbook.db"
-CONTENT_DB_NAME="content.sqlite"
-LEGACY_CONTENT_DB_NAME="app.db"
-APP_STATE_DB_NAME="app-state.sqlite"
-
 EXPECTED_COMMIT="${1:-${SPELLBOOK_DEPLOY_EXPECTED_SHA:-}}"
 GITHUB_RUN_ID="${2:-${SPELLBOOK_BACKEND_GITHUB_RUN_ID:-}}"
 GITHUB_RUN_ATTEMPT="${3:-${SPELLBOOK_BACKEND_GITHUB_RUN_ATTEMPT:-}}"
@@ -28,15 +23,7 @@ VERIFIED_SHORT=""
 VERIFIED_REF=""
 declare -a VERIFIED_REFS=()
 
-declare -a STAGED_PATHS=()
-declare -a STAGED_TARGETS=()
-declare -a STAGED_LABELS=()
-declare -a STAGED_ROLES=()
-declare -a BACKUP_PATHS=()
-declare -a HAD_TARGETS=()
-declare -a SWAPPED_TARGETS=()
-
-RUN_STAMP="$(date -u +%Y%m%dT%H%M%SZ).$$"
+source "$(dirname -- "${BASH_SOURCE[0]}")/deployment-db.sh"
 
 echo "==> Deploy backend ($(date -u))"
 
@@ -99,21 +86,6 @@ select_verified_ref() {
   printf '%s\n' "detached"
 }
 
-ensure_data_dir() {
-  sudo mkdir -p "$DATA_DIR" || return 1
-  sudo chown -R spellbook:spellbook "$DATA_DIR" || return 1
-  sudo chmod 750 "$DATA_DIR" || return 1
-}
-
-sha256_or_empty() {
-  local file="$1"
-  if sudo test -f "$file"; then
-    sudo sha256sum "$file" | awk '{print $1}'
-  else
-    echo ""
-  fi
-}
-
 env_quote() {
   local value="$1"
   value="${value//\\/\\\\}"
@@ -161,224 +133,17 @@ write_backend_metadata() {
   upsert_env_var "SPELLBOOK_BACKEND_GITHUB_RUN_ATTEMPT" "$GITHUB_RUN_ATTEMPT"
 }
 
-required_tables_for_role() {
-  local role="$1"
-
-  case "$role" in
-    rules)
-      printf '%s\n' dnd_spell dnd_rulebook dnd_characterclass dnd_domain
-      ;;
-    content)
-      printf '%s\n' SpellContent RulebookContent RulesContentBuild SpellSearchIndexState SpellSearchDocument
-      ;;
-    app-state)
-      printf '%s\n' User FavoriteSpell SpellNote _prisma_migrations
-      ;;
-    *)
-      echo "Unknown SQLite role: $role" >&2
-      return 1
-      ;;
-  esac
-}
-
-validate_sqlite_db() {
-  local file="$1"
-  local role="$2"
-  local label="$3"
-  local integrity table present
-
-  integrity="$(sudo sqlite3 -readonly "$file" 'PRAGMA integrity_check;')" || {
-    echo "$label failed SQLite integrity validation: $file" >&2
-    return 1
-  }
-  if [ "$integrity" != "ok" ]; then
-    echo "$label failed SQLite integrity validation: $integrity" >&2
-    return 1
-  fi
-
-  while IFS= read -r table; do
-    present="$(sudo sqlite3 -readonly "$file" "SELECT count(*) FROM sqlite_schema WHERE type IN ('table', 'view') AND name = '$table';")" || return 1
-    if [ "$present" != "1" ]; then
-      echo "$label is missing required table: $table" >&2
-      return 1
-    fi
-  done < <(required_tables_for_role "$role")
-}
-
-cleanup_staged_files() {
-  local staged
-  for staged in "${STAGED_PATHS[@]}"; do
-    sudo rm -f "$staged" "${staged}-wal" "${staged}-shm" 2>/dev/null || true
-  done
-}
-
-stage_database() {
-  local incoming="$1"
-  local target="$2"
-  local label="$3"
-  local role="$4"
-  local incoming_hash target_hash staged
-
-  if [ ! -f "$incoming" ]; then
-    echo "==> DB ($label): no incoming file at $incoming (skip)"
-    return 0
-  fi
-
-  if [ -e "${incoming}-wal" ] || [ -e "${incoming}-shm" ]; then
-    echo "DB ($label) has incoming WAL/SHM sidecars; checkpoint the source DB before upload" >&2
-    return 1
-  fi
-
-  incoming_hash="$(sha256_or_empty "$incoming")"
-  target_hash="$(sha256_or_empty "$target")"
-  if [ "$incoming_hash" = "$target_hash" ] && [ -n "$incoming_hash" ]; then
-    echo "==> DB ($label): unchanged (skip)"
-    return 0
-  fi
-
-  staged="${target}.incoming.${RUN_STAMP}.${#STAGED_PATHS[@]}"
-  echo "==> DB ($label): stage and validate incoming DB"
-  sudo cp -a "$incoming" "$staged"
-  sudo chown spellbook:spellbook "$staged"
-  sudo chmod 640 "$staged"
-
-  if ! validate_sqlite_db "$staged" "$role" "DB ($label)"; then
-    sudo rm -f "$staged" 2>/dev/null || true
-    return 1
-  fi
-
-  STAGED_PATHS+=("$staged")
-  STAGED_TARGETS+=("$target")
-  STAGED_LABELS+=("$label")
-  STAGED_ROLES+=("$role")
-  BACKUP_PATHS+=("")
-  HAD_TARGETS+=("0")
-  SWAPPED_TARGETS+=("0")
-}
-
-checkpoint_active_db() {
-  local target="$1"
-  local role="$2"
-  local label="$3"
-  local checkpoint busy
-
-  checkpoint="$(sudo sqlite3 "$target" 'PRAGMA wal_checkpoint(TRUNCATE);')" || {
-    echo "DB ($label) WAL checkpoint failed" >&2
-    return 1
-  }
-  busy="${checkpoint%%|*}"
-  if [ "$busy" != "0" ]; then
-    echo "DB ($label) WAL checkpoint remained busy: $checkpoint" >&2
-    return 1
-  fi
-
-  validate_sqlite_db "$target" "$role" "DB ($label) active DB"
-}
-
-activate_staged_databases() {
-  local i staged target label role backup
-
-  for ((i = 0; i < ${#STAGED_PATHS[@]}; i++)); do
-    staged="${STAGED_PATHS[$i]}"
-    target="${STAGED_TARGETS[$i]}"
-    label="${STAGED_LABELS[$i]}"
-    role="${STAGED_ROLES[$i]}"
-
-    if sudo test -f "$target"; then
-      checkpoint_active_db "$target" "$role" "$label" || return 1
-      backup="${target}.bak.${RUN_STAMP}"
-      echo "    backing up checkpointed DB ($label) -> $backup"
-      sudo cp -a "$target" "$backup" || return 1
-      BACKUP_PATHS[$i]="$backup"
-      HAD_TARGETS[$i]="1"
-    fi
-
-    sudo rm -f "${target}-wal" "${target}-shm" || return 1
-    sudo mv -f "$staged" "$target" || return 1
-    SWAPPED_TARGETS[$i]="1"
-    echo "    activated -> $target"
-  done
-}
-
-rollback_databases() {
-  local status=0
-  local i target label backup
-
-  for ((i = ${#STAGED_PATHS[@]} - 1; i >= 0; i--)); do
-    if [ "${SWAPPED_TARGETS[$i]}" != "1" ]; then
-      continue
-    fi
-
-    target="${STAGED_TARGETS[$i]}"
-    label="${STAGED_LABELS[$i]}"
-    backup="${BACKUP_PATHS[$i]}"
-    echo "    restoring prior DB ($label)"
-    sudo rm -f "${target}-wal" "${target}-shm" || status=1
-
-    if [ "${HAD_TARGETS[$i]}" = "1" ]; then
-      sudo cp -a "$backup" "$target" || status=1
-      sudo chown spellbook:spellbook "$target" || status=1
-      sudo chmod 640 "$target" || status=1
-    else
-      sudo rm -f "$target" || status=1
-    fi
-  done
-
-  return "$status"
-}
-
-restart_and_smoke() {
-  local success_message="$1"
-  local attempt smoke_error=""
-
-  sudo systemctl restart "$SERVICE" || return 1
-  sudo systemctl status "$SERVICE" --no-pager || return 1
-
-  for ((attempt = 1; attempt <= SMOKE_RETRIES; attempt++)); do
-    if smoke_error="$(curl -fsS "$SMOKE_URL" 2>&1 >/dev/null)"; then
-      echo "$success_message"
-      return 0
-    fi
-
-    echo "    smoke attempt $attempt failed; retrying..."
-    if [ "$attempt" -lt "$SMOKE_RETRIES" ]; then
-      sleep "$SMOKE_DELAY_SECONDS"
-    fi
-  done
-
-  echo "Smoke test failed after $SMOKE_RETRIES attempt(s)" >&2
-  if [ -n "$smoke_error" ]; then
-    echo "$smoke_error" >&2
-  fi
-  return 1
-}
-
-restore_after_failure() {
-  echo "==> Runtime activation failed; restore prior DBs" >&2
-  if ! sudo systemctl stop "$SERVICE"; then
-    echo "Could not stop $SERVICE safely for DB rollback" >&2
-    return 1
-  fi
-  if ! rollback_databases; then
-    echo "DB rollback was incomplete; leaving $SERVICE stopped" >&2
-    return 1
-  fi
-  restart_and_smoke "==> Prior DBs restored and backend is healthy"
-}
-
 run_runtime_deploy() {
   echo "==> Stop backend before code sync, DB backup, and DB swap"
   sudo systemctl stop "$SERVICE" || return 1
 
   echo "==> Sync verified code to $TARGET (preserve data/)"
   sudo mkdir -p "$TARGET" || return 1
-  sudo rsync -a --delete \
+  sudo rsync -a --delete --chown=spellbook:spellbook \
     --exclude 'data/' \
     "$REPO"/ \
     "$TARGET"/ || return 1
 
-  echo "==> Ensure ownership"
-  sudo chown -R spellbook:spellbook "$TARGET" || return 1
   ensure_data_dir || return 1
   activate_staged_databases || return 1
   write_backend_metadata || return 1
@@ -407,6 +172,7 @@ if ! command -v sqlite3 >/dev/null 2>&1 || ! sqlite3 --version >/dev/null 2>&1; 
   exit 1
 fi
 
+prepare_deployment "$REPO" "$TARGET"
 echo "==> Fetch and pin remote checkout to $EXPECTED_COMMIT"
 cd "$REPO"
 git fetch --prune "$GIT_REMOTE"
@@ -442,28 +208,31 @@ case "$NODE_MAX_OLD_SPACE_SIZE" in
 esac
 export NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=$NODE_MAX_OLD_SPACE_SIZE"
 echo "==> Node max-old-space-size: ${NODE_MAX_OLD_SPACE_SIZE}MB"
-npm ci
+(
+  cache="$(mktemp -d "$HOME/.spellbook-npm.XXXXXXXX")"
+  cache_id="$(stat -c '%d:%i' "$cache")"
+  cleanup_cache() {
+    if [ "$(realpath -e -- "$cache")" != "$cache" ] ||
+       [ "$(stat -c '%d:%i' "$cache")" != "$cache_id" ] ||
+       ! rm -rf --one-file-system -- "$cache"; then
+      echo "WARNING: inspect deployment npm cache $cache" >&2
+    fi
+  }
+  trap cleanup_cache EXIT
+  export npm_config_cache="$cache" NPM_CONFIG_CACHE="$cache"
+  npm ci
 
-echo "==> Prisma generate"
-npm run -w "$WORKSPACE" db:generate
+  echo "==> Prisma generate"
+  npm run -w "$WORKSPACE" db:generate
 
-echo "==> Build"
-npm run build:contracts
-npm run check:contracts
-npm run -w "$WORKSPACE" build
+  echo "==> Build"
+  npm run build:contracts
+  npm run check:contracts
+  npm run -w "$WORKSPACE" build
+)
 
 ensure_data_dir
-trap cleanup_staged_files EXIT
-
-stage_database "$INCOMING_DATA_DIR/$RULES_DB_NAME" "$DATA_DIR/$RULES_DB_NAME" "rules" "rules"
-
-CONTENT_DB_IN="$INCOMING_DATA_DIR/$CONTENT_DB_NAME"
-if [ ! -f "$CONTENT_DB_IN" ] && [ -f "$INCOMING_DATA_DIR/$LEGACY_CONTENT_DB_NAME" ]; then
-  echo "==> DB (content): using legacy incoming file $INCOMING_DATA_DIR/$LEGACY_CONTENT_DB_NAME"
-  CONTENT_DB_IN="$INCOMING_DATA_DIR/$LEGACY_CONTENT_DB_NAME"
-fi
-stage_database "$CONTENT_DB_IN" "$DATA_DIR/$CONTENT_DB_NAME" "content" "content"
-stage_database "$INCOMING_DATA_DIR/$APP_STATE_DB_NAME" "$DATA_DIR/$APP_STATE_DB_NAME" "app-state" "app-state"
+stage_databases
 
 if ! run_runtime_deploy; then
   if ! restore_after_failure; then
@@ -471,3 +240,5 @@ if ! run_runtime_deploy; then
   fi
   exit 1
 fi
+
+consume_uploads

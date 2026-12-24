@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {
   chmodSync,
   existsSync,
+  linkSync,
+  symlinkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -409,8 +411,8 @@ test("update-db rejects failed SQLite integrity before stopping the API", () => 
 
     const result = runScript("docs/deployment-scripts/update-db.sh", {
       ...harness.env,
-      SPELLBOOK_INCOMING_DATA_DIR: toBashPath(incoming),
-      SPELLBOOK_TARGET_DIR: toBashPath(target),
+      SPELLBOOK_INCOMING_DATA_DIR: toMsysPath(incoming),
+      SPELLBOOK_TARGET_DIR: toMsysPath(target),
       SPELLBOOK_SMOKE_RETRIES: "1",
       SPELLBOOK_SMOKE_DELAY_SECONDS: "0",
       FAKE_INTEGRITY_RESULT: "corrupt",
@@ -440,8 +442,8 @@ test("update-db checkpoints after stop and restores prior DB after smoke failure
 
     const result = runScript("docs/deployment-scripts/update-db.sh", {
       ...harness.env,
-      SPELLBOOK_INCOMING_DATA_DIR: toBashPath(incoming),
-      SPELLBOOK_TARGET_DIR: toBashPath(target),
+      SPELLBOOK_INCOMING_DATA_DIR: toMsysPath(incoming),
+      SPELLBOOK_TARGET_DIR: toMsysPath(target),
       SPELLBOOK_SMOKE_RETRIES: "1",
       SPELLBOOK_SMOKE_DELAY_SECONDS: "0",
       FAKE_CURL_FAILS: "1",
@@ -449,6 +451,7 @@ test("update-db checkpoints after stop and restores prior DB after smoke failure
 
     assert.notEqual(result.status, 0, result.stdout + result.stderr);
     assert.equal(readFileSync(targetDb, "utf8"), "active");
+    assert.equal(readFileSync(join(incoming, "spellbook.db"), "utf8"), "incoming");
     assert.equal(existsSync(`${targetDb}-wal`), false);
     assert.equal(existsSync(`${targetDb}-shm`), false);
     assert.equal(
@@ -520,7 +523,7 @@ test("deploy-backend rejects a remote HEAD mismatch before build or activation",
 
     const deployEnv = {
       ...harness.env,
-      SPELLBOOK_REPO_DIR: toBashPath(repo),
+      SPELLBOOK_REPO_DIR: toMsysPath(repo),
       FAKE_EXPECTED: expected,
       FAKE_MISMATCH: mismatch,
     };
@@ -562,7 +565,7 @@ test("deploy-backend requires sqlite3 before Git fetch or activation", () => {
       ],
       {
         ...harness.env,
-        SPELLBOOK_REPO_DIR: toBashPath(repo),
+        SPELLBOOK_REPO_DIR: toMsysPath(repo),
       },
     );
 
@@ -577,52 +580,237 @@ test("deploy-backend requires sqlite3 before Git fetch or activation", () => {
   }
 });
 
+function prepareUpdate(t) {
+  const harness = createHarness();
+  t.after(() => harness.cleanup());
+  const incoming = join(harness.home, "data");
+  const target = join(harness.root, "data");
+  for (const path of [incoming, target]) mkdirSync(path);
+  const env = {
+    ...harness.env,
+    SPELLBOOK_TARGET_DIR: toMsysPath(target),
+    SPELLBOOK_INCOMING_DATA_DIR: "",
+  };
+  const run = (extra) => runScript("docs/deployment-scripts/update-db.sh", { ...env, ...extra });
+  const retain = (...args) => runBash(
+    [toBashPath(join(repoRoot, "docs/deployment-scripts/deployment-db.sh")), ...args], env,
+  );
+  return { harness, incoming, target, run, retain };
+}
+
+test("update consumes identical and legacy uploads once and leaves app-state and manual files alone", (t) => {
+  const { incoming, target, run, harness } = prepareUpdate(t);
+  for (const name of ["app-state.sqlite", "spellbook.db"]) {
+    for (const path of [target, incoming]) writeFileSync(join(path, name), name);
+  }
+  writeFileSync(join(incoming, "app.db"), "new");
+  writeFileSync(join(incoming, "content.sqlite.manual"), "manual");
+  writeFileSync(join(target, "content.sqlite"), "old");
+  const first = run();
+  assert.equal(first.status, 0, first.stdout + first.stderr);
+  assert.deepEqual(readdirSync(incoming).sort(), ["app-state.sqlite", "content.sqlite.manual"], first.stderr);
+  assert.equal(readFileSync(join(target, "content.sqlite"), "utf8"), "new");
+  writeFileSync(join(incoming, "content.sqlite"), "new");
+  const repeat = run();
+  assert.equal(repeat.status, 0, repeat.stderr);
+  assert.match(repeat.stdout, /No changed DBs/u);
+  assert.deepEqual(readdirSync(incoming).sort(), ["app-state.sqlite", "content.sqlite.manual"]);
+  assert.equal(readEvents(harness).filter((line) => line.startsWith("systemctl stop")).length, 1);
+});
+
+test("a same-byte replacement before cleanup and a rename race both survive success", (t) => {
+  const { harness, incoming, run, target } = prepareUpdate(t);
+  writeFileSync(join(incoming, "spellbook.db"), "rules");
+  writeFileSync(join(incoming, "content.sqlite"), "content");
+  harness.stub("curl", `cp -p "$HOME/data/spellbook.db" "$HOME/data/new"
+mv -f "$HOME/data/new" "$HOME/data/spellbook.db"
+`);
+  harness.stub("mv", `if [[ "$1" == -T && "$3" == */data/content.sqlite ]]; then
+  echo changed > "$3.new"
+  /usr/bin/mv -f "$3.new" "$3"
+fi
+exec /usr/bin/mv "$@"
+`);
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal((result.stderr.match(/WARNING: upload/gu) ?? []).length, 2, result.stderr);
+  assert.equal(readFileSync(join(incoming, "spellbook.db"), "utf8"), "rules");
+  assert.equal(readFileSync(join(incoming, "content.sqlite"), "utf8").trim(), "changed");
+  assert.equal(readFileSync(join(target, "content.sqlite"), "utf8"), "content");
+});
+
+test("an ambiguous inbox fails, and cleanup errors cannot roll back a successful swap", (t) => {
+  const { harness, incoming, run, target } = prepareUpdate(t);
+  for (const name of ["content.sqlite", "app.db"]) writeFileSync(join(incoming, name), name);
+  assert.match(run().stderr, /Ambiguous content/u);
+  assert.deepEqual(readdirSync(incoming).sort(), ["app.db", "content.sqlite"]);
+  rmSync(join(incoming, "app.db"));
+  harness.stub("rm", `if [[ "$*" == *".spellbook-hold."* ]]; then exit 1; fi
+exec /usr/bin/rm "$@"
+`);
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /WARNING: inspect retained file/u);
+  const hold = readdirSync(incoming).find((name) => name.startsWith(".spellbook-hold."));
+  assert.ok(hold);
+  for (const dir of [join(incoming, hold), target]) {
+    assert.equal(readFileSync(join(dir, "content.sqlite"), "utf8"), "content.sqlite");
+  }
+  assert.equal(readEvents(harness).filter((line) => line.startsWith("systemctl stop")).length, 1);
+});
+
+test("overlap, traversal, links, sidecars and concurrent deployment fail closed", (t) => {
+  const { harness, incoming, target, run } = prepareUpdate(t);
+  const upload = join(incoming, "content.sqlite");
+  writeFileSync(upload, "content");
+  for (const path of [toMsysPath(target), toMsysPath(incoming) + "/../data", "/", "."]) {
+    assert.notEqual(run({ SPELLBOOK_INCOMING_DATA_DIR: path }).status, 0);
+  }
+  if (process.platform !== "win32") {
+    const alias = join(harness.root, "alias");
+    symlinkSync(harness.home, alias);
+    assert.notEqual(run({ SPELLBOOK_INCOMING_DATA_DIR: join(alias, "data") }).status, 0);
+  }
+  writeFileSync(`${upload}-wal`, "wal");
+  assert.match(run().stderr, /sidecars/u);
+  rmSync(`${upload}-wal`);
+  linkSync(upload, join(incoming, "manual"));
+  assert.match(run().stderr, /unsafe upload/u);
+  mkdirSync(join(harness.home, ".spellbook-deploy.lock"));
+  assert.match(run().stderr, /lock unavailable/u);
+  assert.equal(readFileSync(upload, "utf8"), "content");
+  assert.doesNotMatch(readFileSync(harness.log, "utf8"), /systemctl stop/u);
+});
+
+test("retention requires individual accepted identities and protects paired and same-second runs", (t) => {
+  const { target, retain } = prepareUpdate(t);
+  const rules = "spellbook.db.bak.";
+  const content = "content.sqlite.bak.";
+  const stamp = (day) => `2026010${day}T120000Z`;
+  const args = [stamp(3), stamp(2), stamp(2)];
+  const old = rules + stamp(1);
+  const pending = content + stamp(1) + ".31";
+  const protectedFiles = [
+    rules + stamp(2), content + stamp(2), rules + stamp(3),
+    rules + stamp(4) + ".45", content + stamp(4) + ".45",
+    rules + stamp(5) + ".123", rules + stamp(5) + ".456", rules + stamp(6),
+    content + stamp(7), content + stamp(8),
+  ];
+  const ignored = [
+    "app-state.sqlite.bak." + stamp(1), "content.sqlite", "spellbook.db",
+    old + "-manual", old + ".01", content + "20260230T120000Z", old + ".3-wal",
+    old + ".3", old + ".4-shm", old + ".4", old + ".77",
+  ];
+  for (const name of [old, pending, ...protectedFiles, ...ignored]) writeFileSync(join(target, name), name);
+  linkSync(join(target, old + ".77"), join(target, "manual"));
+  if (process.platform !== "win32") symlinkSync(join(target, old), join(target, old + ".9"));
+  const preview = retain("preview", ...args);
+  assert.equal(preview.status, 0, preview.stderr);
+  const tokens = [...preview.stdout.matchAll(/^Review (.+)$/gmu)].map((m) => m[1]);
+  assert.deepEqual(tokens.map((token) => token.split("@")[0]).sort(), [pending, old], preview.stdout);
+  for (const name of protectedFiles) assert.ok(preview.stdout.includes("Keep " + name), preview.stdout);
+  const accepted = tokens.find((token) => token.startsWith(old));
+  assert.ok(existsSync(join(target, old)));
+  writeFileSync(join(target, pending), "changed");
+  assert.notEqual(retain("apply-accepted", ...args, ...tokens).status, 0);
+  assert.ok(existsSync(join(target, old)));
+  const apply = retain("apply-accepted", ...args, accepted);
+  assert.equal(apply.status, 0, apply.stdout + apply.stderr);
+  assert.equal(existsSync(join(target, old)), false);
+  for (const name of [pending, ...protectedFiles, ...ignored]) assert.ok(existsSync(join(target, name)), name);
+});
+
+test("content-only history requires an explicit unchanged rules counterpart", (t) => {
+  const { target, retain } = prepareUpdate(t);
+  for (const name of ["content.sqlite", "spellbook.db"]) writeFileSync(join(target, name), name);
+  const stamps = ["20260101T000000Z.3", "20260102T000000Z.5", "20260103T000000Z.6"];
+  for (const stamp of stamps) writeFileSync(join(target, "content.sqlite.bak." + stamp), stamp);
+  assert.notEqual(retain("preview", stamps[2], stamps[1], stamps[1]).status, 0);
+  const args = [stamps[2], "active", stamps[1]];
+  const result = retain("preview", ...args);
+  assert.equal(result.status, 0, result.stderr);
+  const token = result.stdout.match(/^Review (.+)$/mu)[1];
+  assert.ok(token.startsWith("content.sqlite.bak." + stamps[0] + "@"));
+  assert.notEqual(retain("apply-accepted", ...args, token, "../other").status, 0);
+  assert.ok(existsSync(join(target, "content.sqlite.bak." + stamps[0])));
+});
+
+function prepareBackend(harness) {
+  const repo = join(harness.home, "dnd3.5-spellbook");
+  const incoming = join(harness.root, "incoming");
+  const target = join(harness.root, "runtime");
+  const targetData = join(target, "data");
+  const targetDb = join(targetData, "spellbook.db");
+  const envFile = join(harness.root, "spellbook.env");
+  const expected = "c".repeat(40);
+  mkdirSync(repo, { recursive: true });
+  mkdirSync(incoming);
+  mkdirSync(targetData, { recursive: true });
+  writeFileSync(join(incoming, "spellbook.db"), "incoming", "utf8");
+  writeFileSync(targetDb, "active", "utf8");
+
+  harness.stub(
+    "git",
+    `printf 'git %s\\n' "$*" >> "$FAKE_LOG"\ncase "$*" in\n  "fetch --prune origin"|"reset --hard $FAKE_EXPECTED"|"clean -fd") exit 0 ;;\n  "rev-parse $FAKE_EXPECTED^{commit}"|"rev-parse HEAD") printf '%s\\n' "$FAKE_EXPECTED" ;;\n  "rev-parse --short=7 HEAD") printf '%s\\n' "${expected.slice(0, 7)}" ;;\n  "branch -r --contains $FAKE_EXPECTED --sort=refname --format=%(refname:short)") printf '%s\\n%s\\n' "origin/HEAD" "origin/main" ;;\n  *) exit 1 ;;\nesac\n`,
+  );
+  harness.stub("npm", `printf 'npm %s\\ncache %s\\n' "$*" "$npm_config_cache" >> "$FAKE_LOG"
+test "$npm_config_cache" = "$NPM_CONFIG_CACHE" && test -d "$npm_config_cache" || exit 2
+echo disposable > "$npm_config_cache/download"
+exit "\${FAKE_BUILD_EXIT:-0}"
+`);
+  harness.stub("node", `printf 'node %s\\n' "$*" >> "$FAKE_LOG"\nprintf 'v1.2.1\\n'\n`);
+  harness.stub("rsync", `printf 'rsync %s\\n' "$*" >> "$FAKE_LOG"\nexit 0\n`);
+
+  const run = (extra = {}) => runBash(
+    [toBashPath(join(repoRoot, "docs/deployment-scripts/deploy-backend.sh")), expected, "456", "2"],
+    {
+      ...harness.env,
+      SPELLBOOK_REPO_DIR: toMsysPath(repo),
+      SPELLBOOK_TARGET_DIR: toMsysPath(target),
+      SPELLBOOK_INCOMING_DATA_DIR: toMsysPath(incoming),
+      SPELLBOOK_ENV_FILE: toBashPath(envFile),
+      SPELLBOOK_SMOKE_RETRIES: "1",
+      SPELLBOOK_SMOKE_DELAY_SECONDS: "0",
+      FAKE_EXPECTED: expected,
+      ...extra,
+    },
+  );
+  return { run, expected, targetDb, incoming, envFile };
+}
+
+test("backend isolates npm downloads on failure and consumes only successful uploads", (t) => {
+  const harness = createHarness();
+  t.after(() => harness.cleanup());
+  const { run, incoming, targetDb } = prepareBackend(harness);
+  const shared = join(harness.home, ".npm");
+  mkdirSync(shared);
+  writeFileSync(join(shared, "keep"), "other");
+  const env = { npm_config_cache: toBashPath(shared) };
+  const failed = run({ ...env, FAKE_BUILD_EXIT: "2" });
+  assert.equal(failed.status, 2, failed.stderr);
+  assert.equal(existsSync(join(incoming, "spellbook.db")), true);
+  assert.equal(readFileSync(targetDb, "utf8"), "active");
+  const success = run(env);
+  assert.equal(success.status, 0, success.stdout + success.stderr);
+  assert.equal(readFileSync(targetDb, "utf8"), "incoming");
+  assert.equal(existsSync(join(incoming, "spellbook.db")), false, success.stderr);
+  assert.deepEqual(readdirSync(shared), ["keep"]);
+  const caches = readEvents(harness).filter((event) => event.startsWith("cache "));
+  assert.equal(caches.length, 6);
+  assert.equal(new Set(caches).size, 2);
+  for (const cache of caches) assert.match(cache, /\/home\/\.spellbook-npm\.[a-zA-Z0-9]+$/u);
+  assert.deepEqual(readdirSync(harness.home).filter((name) => name.startsWith(".spellbook-")), []);
+});
+
 test("deploy-backend restores the prior DB when verified runtime smoke fails", () => {
   const harness = createHarness();
   try {
-    const repo = join(harness.home, "dnd3.5-spellbook");
-    const incoming = join(harness.root, "incoming");
-    const target = join(harness.root, "runtime");
-    const targetData = join(target, "data");
-    const targetDb = join(targetData, "spellbook.db");
-    const envFile = join(harness.root, "spellbook.env");
-    const expected = "c".repeat(40);
-    mkdirSync(repo, { recursive: true });
-    mkdirSync(incoming);
-    mkdirSync(targetData, { recursive: true });
-    writeFileSync(join(incoming, "spellbook.db"), "incoming", "utf8");
-    writeFileSync(targetDb, "active", "utf8");
-
-    harness.stub(
-      "git",
-      `printf 'git %s\\n' "$*" >> "$FAKE_LOG"\ncase "$*" in\n  "fetch --prune origin"|"reset --hard $FAKE_EXPECTED"|"clean -fd") exit 0 ;;\n  "rev-parse $FAKE_EXPECTED^{commit}"|"rev-parse HEAD") printf '%s\\n' "$FAKE_EXPECTED" ;;\n  "rev-parse --short=7 HEAD") printf '%s\\n' "${expected.slice(0, 7)}" ;;\n  "branch -r --contains $FAKE_EXPECTED --sort=refname --format=%(refname:short)") printf '%s\\n%s\\n' "origin/HEAD" "origin/main" ;;\n  *) exit 1 ;;\nesac\n`,
-    );
-    harness.stub("npm", `printf 'npm %s\\n' "$*" >> "$FAKE_LOG"\nexit 0\n`);
-    harness.stub("node", `printf 'node %s\\n' "$*" >> "$FAKE_LOG"\nprintf 'v1.2.1\\n'\n`);
-    harness.stub("rsync", `printf 'rsync %s\\n' "$*" >> "$FAKE_LOG"\nexit 0\n`);
-
-    const result = runBash(
-      [
-        toBashPath(join(repoRoot, "docs/deployment-scripts/deploy-backend.sh")),
-        expected,
-        "456",
-        "2",
-      ],
-      {
-        ...harness.env,
-        SPELLBOOK_REPO_DIR: toBashPath(repo),
-        SPELLBOOK_TARGET_DIR: toBashPath(target),
-        SPELLBOOK_INCOMING_DATA_DIR: toBashPath(incoming),
-        SPELLBOOK_ENV_FILE: toBashPath(envFile),
-        SPELLBOOK_SMOKE_RETRIES: "1",
-        SPELLBOOK_SMOKE_DELAY_SECONDS: "0",
-        FAKE_CURL_FAILS: "1",
-        FAKE_EXPECTED: expected,
-      },
-    );
+    const { run, expected, targetDb, incoming, envFile } = prepareBackend(harness);
+    const result = run({ FAKE_CURL_FAILS: "1" });
 
     assert.notEqual(result.status, 0, result.stdout + result.stderr);
     assert.equal(readFileSync(targetDb, "utf8"), "active");
+    assert.equal(readFileSync(join(incoming, "spellbook.db"), "utf8"), "incoming");
     assert.match(
       readFileSync(envFile, "utf8"),
       new RegExp(`SPELLBOOK_BACKEND_COMMIT_SHA="${expected}"`, "u"),
@@ -832,10 +1020,10 @@ test("workflow uploads the reviewed helper and helper derives metadata from veri
     join(repoRoot, "docs/deployment-scripts/deploy-backend.sh"),
     "utf8",
   );
-  const updateHelper = readFileSync(
-    join(repoRoot, "docs/deployment-scripts/update-db.sh"),
-    "utf8",
-  );
+  const scripts = join(repoRoot, "docs/deployment-scripts");
+  const updateHelper = readFileSync(join(scripts, "update-db.sh"), "utf8");
+  const shared = readFileSync(join(scripts, "deployment-db.sh"), "utf8");
+  const sync = readFileSync(join(scripts, "sync-remote-scripts.ps1"), "utf8");
   const validateJob = workflow.slice(
     workflow.indexOf("  validate:"),
     workflow.indexOf("  deploy:"),
@@ -851,7 +1039,7 @@ test("workflow uploads the reviewed helper and helper derives metadata from veri
 
   assert.match(
     workflow,
-    /scp[\s\S]*docs\/deployment-scripts\/deploy-backend\.sh[\s\S]*REMOTE_DEPLOY_SCRIPT/u,
+    /scp[\s\S]*docs\/deployment-scripts\/deploy-backend\.sh[\s\S]*docs\/deployment-scripts\/deployment-db\.sh[\s\S]*:\$remote_dir\//u,
   );
   assert.match(
     workflow,
@@ -894,7 +1082,10 @@ test("workflow uploads the reviewed helper and helper derives metadata from veri
   );
   assert.doesNotMatch(helper, /SPELLBOOK_BACKEND_COMMIT_SHA:-/u);
   for (const dbHelper of [helper, updateHelper]) {
-    assert.match(dbHelper, /SpellSearchIndexState SpellSearchDocument/u);
-    assert.doesNotMatch(dbHelper, /SpellSearchIndexState SpellSearchIndex(?:\s|$)/u);
+    assert.match(dbHelper, /source .*deployment-db\.sh/u);
   }
+  assert.match(shared, /SpellSearchIndexState SpellSearchDocument/u);
+  assert.doesNotMatch(shared, /SpellSearchIndexState SpellSearchIndex(?:\s|$)/u);
+  assert.match(sync, /Source = .*'deployment-db\.sh'\s+Target = .*:~\/deployment-db\.sh/u);
+  assert.match(workflow, /REMOTE_DEPLOY_SCRIPT=\$remote_dir\/deploy-backend\.sh/u);
 });

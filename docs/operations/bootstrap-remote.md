@@ -150,6 +150,7 @@ sudo chown -R spellbook:spellbook /opt/spellbook
 Copy the tracked deployment scripts from the repo into the admin user's home directory so the deployment commands documented in [./deployment.md](./deployment.md) will exist on the remote host.
 
 ```bash
+cp ~/dnd3.5-spellbook/docs/deployment-scripts/deployment-db.sh ~/deployment-db.sh
 cp ~/dnd3.5-spellbook/docs/deployment-scripts/deploy-backend.sh ~/deploy-backend.sh
 cp ~/dnd3.5-spellbook/docs/deployment-scripts/deploy-web.sh ~/deploy-web.sh
 cp ~/dnd3.5-spellbook/docs/deployment-scripts/update-db.sh ~/update-db.sh
@@ -160,7 +161,7 @@ chmod 755 ~/deploy-backend.sh ~/deploy-web.sh ~/update-db.sh ~/apply-nginx-site.
 Verify:
 
 ```bash
-ls -l ~/deploy-backend.sh ~/deploy-web.sh ~/update-db.sh ~/apply-nginx-site.sh
+ls -l ~/deployment-db.sh ~/deploy-backend.sh ~/deploy-web.sh ~/update-db.sh ~/apply-nginx-site.sh
 ```
 
 After bootstrap, keep these files in sync manually with `scp` whenever the tracked versions under `docs/deployment-scripts/` change.
@@ -284,6 +285,10 @@ scp server/db/local/content.sqlite     admin@YOUR_SERVER_IP:~/data/content.sqlit
 scp server/db/local/app-state.sqlite   admin@YOUR_SERVER_IP:~/data/app-state.sqlite
 ```
 
+Upload disposable copies only. Keep the original recovery set elsewhere.
+After the initial activation, remove the app-state upload from the inbox
+manually before further releases. See [upload handling and acceptance](./deployment.md#upload-local-databases).
+
 Then on server:
 
 ```bash
@@ -362,7 +367,7 @@ SQLite (/opt/spellbook/data)
 
 After this point:
 
-- Use `ssh remote "./deploy-backend.sh"` for backend code deploys
+- Use `ssh remote "bash ~/deploy-backend.sh <accepted-merged-commit-sha>"` for backend code deploys
 - Use `ssh remote "./update-db.sh"` for database updates
 - Use Cloudflare Workers Builds Git integration for frontend deploys
 
