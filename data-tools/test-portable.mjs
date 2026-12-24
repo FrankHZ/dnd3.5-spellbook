@@ -68,6 +68,7 @@ const files = [
   "src/spell-list-markers/portable-tests.ts",
   "src/spell-list-markers/automatic-tests.ts",
   "src/dice-intake/closeout-overlay-portable-tests.ts",
+  "src/domain-sources/portable-tests.ts",
   "src/class-sources/portable-tests.ts",
   "src/class-sources/import-tests.ts",
 ];
