@@ -1,7 +1,7 @@
 import type { SpellItemView } from "@dnd/contracts";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
-import type { PreparedEntry } from "~/storage/collections.type";
+import { isStandardPreparedLevel, type PreparedColumns } from "./prepared-derivation";
 import { DEFAULT_PREPARED_ROW_MIN_HEIGHT } from "./prepared-layout";
 import { PreparedTableCell, PreparedTableEmptyCell } from "./PreparedTableCell";
 
@@ -16,16 +16,16 @@ export function PreparedTable({
   rowMinHeight = DEFAULT_PREPARED_ROW_MIN_HEIGHT,
 }: {
   bookId: string;
-  columns: PreparedEntry[][];
+  columns: PreparedColumns;
   byId: Map<number, SpellItemView>;
   mode: PreparedViewMode;
   showEmptyLevels?: boolean;
   rowMinHeight?: string;
 }) {
   const { t } = useTranslation("collections");
-  const levelGroups = Array.from({ length: 10 }, (_, level) => ({
+  const levelGroups = Array.from(columns, ([level, entries]) => ({
     level,
-    resolvedEntries: (columns[level] ?? []).flatMap((entry) => {
+    resolvedEntries: entries.flatMap((entry) => {
       const spell = byId.get(entry.spellId);
       return spell ? [{ entry, spell }] : [];
     }),
@@ -41,17 +41,29 @@ export function PreparedTable({
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {visibleGroups.map(({ level, resolvedEntries }) => {
+        const outOfRange = !isStandardPreparedLevel(level);
         return (
           <Card key={level} className="app-work-section gap-0 overflow-hidden py-0">
             <CardHeader className="border-b px-4 py-3 [.border-b]:pb-2">
               <CardTitle className="flex items-center justify-between gap-3 text-sm font-semibold">
-                {t("prepared.level.title", { level })}
+                {outOfRange ? (
+                  <span className="text-amber-800 dark:text-amber-300">
+                    {t("prepared.level.out-of-range", { level })}
+                  </span>
+                ) : (
+                  t("prepared.level.title", { level })
+                )}
                 <span className="text-xs font-medium text-muted-foreground">
                   {t("prepared.table.slot-count", {
                     count: resolvedEntries.length,
                   })}
                 </span>
               </CardTitle>
+              {outOfRange && (
+                <p className="text-xs text-muted-foreground">
+                  {t("prepared.level.correction")}
+                </p>
+              )}
             </CardHeader>
 
             <CardContent className="px-0 py-0">

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { SpellItemView } from "@dnd/contracts";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import type { PreparedColumns } from "./prepared-derivation";
 import type { PreparedEntry } from "~/storage/collections.type";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -47,7 +48,7 @@ export function PreparedCopyDialog({
   className,
 }: {
   entries: PreparedEntry[];
-  columns: PreparedEntry[][];
+  columns: PreparedColumns;
   byId: Map<number, SpellItemView>;
   selectedClassIds: number[];
   selectedDomainIds: number[];
