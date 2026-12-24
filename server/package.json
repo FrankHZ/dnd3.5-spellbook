@@ -56,7 +56,7 @@
     "@dnd/contracts": "0.0.1",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
-    "better-sqlite3": "^12.10.0",
+    "better-sqlite3": "^13.2.0",
     "cheerio": "^1.2.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
