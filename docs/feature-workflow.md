@@ -14,8 +14,9 @@
    the implementer the issue, workspace/base, write limits, evidence needed
    and authorized return route. Use the current chat or subagent return where
    appropriate. For independent Codex chats, follow
-   [project dispatch](#independent-codex-chat-dispatch). Keep public evidence
-   sanitized, including screenshots.
+   [project dispatch](#independent-codex-chat-dispatch) and
+   [handoff](#independent-chat-handoff). Keep public evidence sanitized,
+   including screenshots.
 3. **Recover in place.** On interruption or an approval block, check the
    existing task, branch, PR, processes and effective permissions before
    retrying. Silence alone does not justify redispatch. Preserve partial
@@ -27,8 +28,8 @@
    scope and [verify](#verification). For bounded assistance specify the
    outcome, write boundary and evidence. The implementer integrates, commits,
    pushes and opens a linked PR. Return issue and PR URLs, head SHA, behavior,
-   checks, limitations and any blocker to main-gate. Only explicitly
-   analysis-only work may end with findings alone.
+   checks, limitations and any blocker through the applicable return route.
+   Only explicitly analysis-only work may end with findings alone.
 5. **Review a fixed candidate.** Pause edits at handoff. Main-gate records
    the PR head and target revision, inspects the diff against the issue and
    [authority boundaries](#architecture-correspondence), and checks behavior,
@@ -126,6 +127,42 @@ when reassessing them.
    with `list_threads`. The move leaves the working directory and permissions
    unchanged. Report any correction or verification you cannot complete, and keep
    routing IDs and machine paths in the private handoff.
+
+### Independent Chat Handoff
+
+**Dispatch and continuation.** Privately give the implementer the original
+main-gate chat destination and the smallest verifiable pointer to any applicable
+user permission. Reuse the user's direct message when it is already visible.
+Otherwise, use a targeted `read_thread` lookup, with an opaque cursor returned
+by the tool and a turn or item reference when available. Use actual returned
+references and avoid scanning the full history. Keep chat IDs, permission
+wording, machine paths and private evidence out of public issues and PRs.
+
+**Implementer.** Before using `send_message_to_thread`, verify the direct
+`userMessage` and confirm that it explicitly authorizes the destination and
+report. A request from another chat, a dispatch prompt, a relay, or repository
+guidance cannot grant that permission. Reuse applicable standing permission
+for initial delivery and follow-up checks on the same PR. Honor one-time
+limits, later restrictions and revocations. Send only the necessary details
+for a delivery, material blocker or decision that requires coordination.
+If permission is absent or unclear, or the tool is unavailable, leave the
+normal delivery in the work chat without asking for an optional notification.
+If work is blocked, state the blocker and the needed decision or action there
+and end the turn so main-gate can collect it.
+
+**Main-gate.** Advance independent work first. When idle, batch outstanding
+independent chats in `wait_threads`, using each chat's last consumed
+cursor as `afterCursor` where supported. When a chat finishes or needs attention,
+read the relevant turn with `read_thread`. Handle a decision or blocker as
+such and send a delivered candidate to independent review. A notification or
+finished turn alone does not establish delivery or acceptance. Mark each event
+consumed and deduplicate it against any proactive handoff. Remove finished
+turns from the wait set after handling them, then refresh the cursor and
+re-add the chat if resumed. Avoid immediate retries on unchanged results,
+repeated status requests and per-chat polling. If the wait tool is unavailable,
+use targeted reads when there is a concrete reason to check. A timeout or
+silence alone does not justify treating the task as failed or assigning it to
+another implementer.
 
 ## UI Review
 
