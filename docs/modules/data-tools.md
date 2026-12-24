@@ -106,12 +106,24 @@ non-empty row stays on raw fallback.
 
 ## Validation
 
-Use:
+After `npm ci`, run `npm run ci:prepare` in a fresh checkout. The typecheck
+uses the generated rules client. The synthetic writer regression also invokes
+the server CHM importer, which needs the generated content client.
 
 ```bash
 npm run typecheck:data-tools
 npm run test:data-tools
 ```
+
+The [portable runner](../../data-tools/test-portable.mjs) uses Node's test
+runner with `tsx` and up to four isolated processes. Keep scripts that change
+working directories or database URLs isolated. Add new standalone suites to
+the file list once. The dice QA and effective-write scripts already execute
+additional suites through imports. Keep individual npm entry points and their
+lifecycle classifications in sync with `data-tools/scripts.manifest.json`.
+
+Run `npm run -w data-tools sc:list-markers:test` for a focused command, or
+`npm run ci:data` after preparation to include the review console.
 
 For local data acceptance, use:
 

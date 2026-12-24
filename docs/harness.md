@@ -33,18 +33,28 @@ npm run ci:portable
 npm run -w data-tools test:portable
 ```
 
-`npm run ci:portable` is the clean-checkout subset used by GitHub Actions. It
-builds the server, imports the compiled app entry point, and then runs backend
+Both root validation commands run `npm run i18n:check` first.
+`npm run ci:portable` runs `ci:app` then `ci:data` in one checkout. GitHub
+Actions runs the same groups in [separate jobs](modules/delivery.md#ci), each
+with its own contracts build and generated Prisma clients. The application
+group builds the server, imports the compiled app entry point, and runs backend
 API tests against synthetic disposable SQLite fixtures, so it does not read
 ignored local runtime databases.
 
-The same GitHub job separately installs Python 3.13 and the pinned
-`data-tools/pdf-extract` package, then runs `python -m unittest discover -s
-data-tools/pdf-extract/tests -v`. Those tests generate synthetic PDFs in temporary
+A separate job installs Python 3.13 and the pinned `data-tools/pdf-extract`
+package. It also runs `npm ci` because the PDF binding test invokes a Node
+helper that uses `better-sqlite3`. Run both suites from the repository root.
+
+```bash
+python -m unittest discover -s data-tools/pdf-extract/tests -v
+python -m unittest discover -s data-tools/audits -p 'test_sc_domain_*.py' -v
+```
+
+The extraction tests generate synthetic PDFs in temporary
 directories and verify explicit page selection, engine text order/Unicode,
 fonts/bboxes, rotation/crop coordinates, and output protection. They do not read
-private PDFs or DBs. Python is not required by the npm `ci:portable` command;
-both validations remain required in the remote job.
+private PDFs or DBs. Python runs outside the npm `ci:portable` command.
+The required `Portable validation` check needs success from all three jobs.
 
 `npm run test:deployment-scripts` executes the tracked DB, backend deploy, and
 Nginx helpers against temporary directories with deterministic command stubs.
@@ -58,13 +68,11 @@ Or run the pieces individually:
 ```bash
 npm run build:contracts
 npm run check:contracts
+npm run -w server db:generate
+npm run build:server
 npm run typecheck:data-tools
 npm run test:data-tools
-npm run build:data-tools
-npm run check:data-tools-review
-npm run typecheck:review-console
-npm run test:review-console
-npm run build:review-console
+npm run check:review-console
 npm run test:server
 npm run test:web
 npm run typecheck:web
@@ -169,14 +177,16 @@ validation, deterministic PDF construction, MinerU block-order and bounded
 PDF.js projection behavior, table evidence, source-free comparison helpers,
 and the two-queue review service's stale fingerprints, target validation,
 serialized atomic writes, preserved row order, and no-write failures.
-Root `npm run test:data-tools` delegates to this
-command. It must remain independent of ignored CHM/raw source data, the nested
-`data/` repo, and SQLite databases.
+Root `npm run test:data-tools` delegates to this command. The
+[runner](../data-tools/test-portable.mjs) reports each script as one test and
+requires every entry to pass. Individual scripts can contain multiple checks.
+Use disposable SQLite fixtures and keep the tests independent of private source
+data and operator databases.
 
-The private review-console portable gate builds the public data-tools package
+`npm run check:review-console` builds the public data-tools package
 entry, proves that `data-tools/phb-review` resolves from a clean workspace,
 rejects deep `data-tools/src/**` and browser runtime imports, and exercises the
-loopback API with a fake service/PDF:
+loopback API with a fake service/PDF. To run individual checks separately:
 
 ```bash
 npm run typecheck:review-console

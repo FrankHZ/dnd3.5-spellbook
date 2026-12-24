@@ -38,7 +38,6 @@
     "strict": true,
     "jsx": "react-jsx",
     "isolatedModules": false,
-    "importsNotUsedAsValues": "remove",
     "noUncheckedSideEffectImports": true,
     "moduleDetection": "force",
     "skipLibCheck": true,
