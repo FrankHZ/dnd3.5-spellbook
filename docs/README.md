@@ -34,7 +34,7 @@ These documents describe durable current behavior and operating constraints.
 
 ## Task-Specific References
 
-The [v1.5 release notes draft](releases/v1.5/README.md) covers changes
+The [v1.5.0 release notes](releases/v1.5/README.md) cover changes
 since v1.4.0.
 
 The [v1.4 content acceptance snapshot](releases/v1.4/ACCEPTANCE.md) records the

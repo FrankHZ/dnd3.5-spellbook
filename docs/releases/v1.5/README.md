@@ -1,7 +1,7 @@
-# v1.5 Release Notes (Draft)
+# v1.5.0 Release Notes
 
-Changes since v1.4.0 through [#739](https://github.com/FrankHZ/dnd3.5-spellbook/pull/739).
-This draft does not announce a release or deployment.
+Since v1.4.0, you can report errors directly from a spell, check class sources
+while choosing books and preview a replacement before importing a spellbook.
 
 ## Reading And Reporting
 
@@ -52,6 +52,14 @@ restores spent copies and leaves reservations in place. This is a basic
 browser-local tracker. Players still manage their own slot limits and rules.
 See the [feature map](../../features.md) for entry points and limits.
 
+- Sequential edits across tabs use the latest saved book. Simultaneous writes
+  are not atomic and can still overwrite one another.
+- Prepared spells outside levels 0–9 appear separately at their actual level.
+  Edit the level to move a copy back into range without losing its used state.
+- Before replacing a book from JSON, review valid and skipped counts and
+  export the current book as a backup. Replacement stops if no entries are
+  valid or the book has changed since the preview.
+
 ## Maintenance And Rights
 
 Dependency updates cover routing, build tools and HTML processing. The
@@ -60,15 +68,3 @@ The bilingual About notice explains the project's unofficial status.
 The [MIT license](../../../LICENSE) covers repository code. It grants no
 redistribution rights to third-party rules text, translations or databases.
 See the [content rights review](../../reports/content-rights-audit.md).
-
-## Spellbook Reliability (Candidate Only)
-
-Include these changes in the release notes only after they merge.
-
-- Sequential edits across tabs use the latest saved book. Simultaneous writes
-  are not atomic and can still overwrite one another.
-- Prepared spells outside levels 0–9 appear separately at their actual level.
-  Edit the level to move a copy back into range without losing its used state.
-- Before replacing a book from JSON, review valid and skipped counts and
-  export the current book as a backup. Replacement stops if no entries are
-  valid or the book has changed since the preview.
