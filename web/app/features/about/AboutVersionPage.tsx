@@ -430,8 +430,9 @@ export default function AboutVersionPage() {
         title={t("page.title")}
         description={
           <>
-            {t("page.description")}
-            <div className="mt-2 space-y-1">
+            <p>{t("page.description")}</p>
+            <p>{t("page.license")}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
               <div className="inline-flex items-center gap-1.5">
                 <span>{t("page.author")}</span>
                 <a
