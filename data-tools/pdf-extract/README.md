@@ -28,8 +28,9 @@ The installed console command is `dnd-pdf-extract`; the module entry is equivale
 
 Tests create temporary synthetic PDFs, including image-only, deliberately
 misordered columns, Unicode, and rotated/cropped pages. They require no private
-corpus or DB. GitHub CI installs this package and runs the Python tests in
-addition to the unchanged npm `ci:portable` gate.
+corpus or DB. The full test suite also calls a Node helper that uses
+`better-sqlite3` in memory. Run `npm ci` from the repository root before
+running the tests. The Python CI job installs both sets of dependencies.
 
 ## Extract An Explicit Page Range
 
