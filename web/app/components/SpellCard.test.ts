@@ -66,8 +66,18 @@ describe("shared spell card report action", () => {
     },
   );
 
-  it("renders full-detail metadata as a full-width sibling below the source-badge row", () => {
-    const html = renderToStaticMarkup(
+  it("places the source badge inside full-detail metadata while keeping it leading in summary mode", () => {
+    const summaryHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        {},
+        createElement(SpellCard, {
+          spell,
+          detailMode: "summary",
+        }),
+      ),
+    );
+    const fullHtml = renderToStaticMarkup(
       createElement(
         MemoryRouter,
         {},
@@ -79,10 +89,13 @@ describe("shared spell card report action", () => {
       ),
     );
 
-    const primaryRowClose = html.indexOf("</div></div></div>");
-    const detailsStart = html.indexOf('class="app-spell-card-details');
+    expect(summaryHtml.indexOf("TEST")).toBeLessThan(
+      summaryHtml.indexOf("Test spell"),
+    );
 
-    expect(primaryRowClose).toBeGreaterThan(-1);
-    expect(detailsStart).toBeGreaterThan(primaryRowClose);
+    const detailsStart = fullHtml.indexOf('class="app-spell-card-details');
+    const sourceBadgeIndex = fullHtml.indexOf("TEST");
+    expect(detailsStart).toBeGreaterThan(-1);
+    expect(sourceBadgeIndex).toBeGreaterThan(detailsStart);
   });
 });
