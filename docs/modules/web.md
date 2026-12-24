@@ -105,7 +105,14 @@ test of the affected pages.
 
 ### Standalone browser smoke
 
-After the workspace install, run from the repository root with
+On pull requests and pushes to `main`, the GitHub Application job installs
+the Chromium headless shell and Linux dependencies with the Playwright CLI
+from `npm ci` after `npm run ci:app`. It runs the suite against that build.
+A failed install or test fails Application and therefore Portable validation.
+
+Local `ci:app`, `ci:portable` and `verify` omit the browser steps. To replay
+after a successful `ci:app` or `ci:portable`, skip both build commands below.
+For a standalone run after workspace installation, use the repository root with
 `VITE_API_BASE_URL` unset. Install the Chromium headless shell once per
 Playwright version. On a clean Linux runner use
 `npx playwright install --with-deps chromium --only-shell` for system libraries.

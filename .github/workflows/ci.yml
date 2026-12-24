@@ -31,6 +31,12 @@ jobs:
       - name: Validate locales, release metadata, deployment scripts, server and web
         run: npm run ci:app
 
+      - name: Install Chromium headless shell and Linux dependencies
+        run: ./node_modules/.bin/playwright install --with-deps chromium --only-shell
+
+      - name: Run browser smoke against the existing web build
+        run: npm run test:browser -w web
+
   data:
     name: Data tools and review console
     runs-on: ubuntu-latest
