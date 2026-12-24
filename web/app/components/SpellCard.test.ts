@@ -65,4 +65,37 @@ describe("shared spell card report action", () => {
       );
     },
   );
+
+  it("places the source badge inside full-detail metadata while keeping it leading in summary mode", () => {
+    const summaryHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        {},
+        createElement(SpellCard, {
+          spell,
+          detailMode: "summary",
+        }),
+      ),
+    );
+    const fullHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        {},
+        createElement(SpellCard, {
+          spell,
+          detailMode: "full",
+          showActions: true,
+        }),
+      ),
+    );
+
+    expect(summaryHtml.indexOf("TEST")).toBeLessThan(
+      summaryHtml.indexOf("Test spell"),
+    );
+
+    const detailsStart = fullHtml.indexOf('class="app-spell-card-details');
+    const sourceBadgeIndex = fullHtml.indexOf("TEST");
+    expect(detailsStart).toBeGreaterThan(-1);
+    expect(sourceBadgeIndex).toBeGreaterThan(detailsStart);
+  });
 });
