@@ -16,7 +16,8 @@
     "i18next:sync": "npm run i18n:sync",
     "i18next:sync:check": "npm run i18n:check",
     "i18next:extract": "npm run i18n:extract",
-    "i18next:diff": "npm run i18n:diff"
+    "i18next:diff": "npm run i18n:diff",
+    "test:browser": "playwright test --config browser/playwright.config.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.1.0",
@@ -49,6 +50,7 @@
     "use-immer": "^0.11.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@react-router/dev": "^8.5.1",
     "@tailwindcss/vite": "^4.1.18",
     "@types/dompurify": "^3.0.5",
