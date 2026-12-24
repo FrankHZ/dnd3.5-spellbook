@@ -9,7 +9,7 @@
    integration order before parallel edits, even when Git can merge cleanly.
 2. **Dispatch.** Apply [task sizing](#task-size-and-slices),
    [authorization](../AGENTS.md#issue-and-task-ownership),
-   [model selection](../AGENTS.md#model-and-reasoning-selection) and
+   [model selection](#model-and-reasoning-selection) and
    [checkout checks](../AGENTS.md#worktree-reuse-and-cleanup). Privately give
    the implementer the issue, workspace/base, write limits, evidence needed
    and authorized return route. Use the current chat or subagent return where
@@ -45,6 +45,49 @@
    release status separately. Backend deployment and DB writes each require explicit scope
    and authorization.
 
+## Model And Reasoning Selection
+
+An explicit user choice takes precedence. Otherwise apply these defaults
+independently of [task sizing](#task-size-and-slices):
+
+- Use GPT-6.3 Astra with medium effort for medium-sized features and ordinary
+  UI adjustments, including small UI fixes.
+- Use Sol with medium effort for simple non-UI work such as mechanical edits,
+  bounded lookups, extraction and small fixes.
+- For complex work, weigh ambiguity, cross-module coupling, consequences of
+  errors and available checks. Consider Astra with medium or high effort for
+  difficult diagnosis, architectural decisions or source authority conflicts.
+
+Exclude Luna from dispatch and fallback. Reassess after GPT-6.3
+Luna is released. Release alone does not enable it.
+
+Assess each task before inheriting coordinator settings. Select reasoning effort
+separately from model capability. Use high/xhigh or
+above for a concrete reasoning need, not merely a task label or large file count.
+Raise effort or model capability when investigation or failed acceptance shows
+a reasoning limitation; a tool outage, environment failure, or missing input
+alone is not such evidence.
+
+Carry forward the user's applicable model/version choice and authorization;
+do not request the same choice again. Put the selected model, effort, and a brief
+reason in the prompt, and pass the exact model ID and reasoning effort through
+the dispatch or continuation tool when authorized and supported. Model versions
+are distinct choices. Prompt text alone does not configure the running model.
+If tool rules or host availability prevent applying the selection, disclose the
+limitation before launching a substitute; do not silently inherit defaults.
+
+After creation or continuation, verify the actual model/version and effort from
+task/run metadata or read-only configuration before reporting the selected setup
+as active. Prompt text and the task's self-report are not verification. If the
+actual setup differs, correct it in the same task with explicit parameters and
+preserve existing work. Record the verified settings with the issue's dispatch
+evidence; if verification is unavailable, report that uncertainty. Do not add
+role adapters, global defaults, or a model registry to enforce this guidance.
+
+These are task-specific starting points; consult the current
+[OpenAI model-selection guidance](https://developers.openai.com/api/docs/guides/model-selection)
+when reassessing them.
+
 ## Independent Codex Chat Dispatch
 
 1. Find the main-gate chat in `list_threads` and match its project ID and host
@@ -58,7 +101,7 @@
    before editing. Keep checkout paths out of `projectless.directoryName`.
 3. After creation and on resumption, verify the chat's project ID and host with
    `list_threads`. Use `read_thread` or run metadata to verify the actual model
-   and reasoning effort per the [model rules](../AGENTS.md#model-and-reasoning-selection).
+   and reasoning effort per the [model rules](#model-and-reasoning-selection).
    A matching `cwd` alone leaves project membership unverified. If the chat is
    misplaced, pass its existing thread ID and host with the verified destination
    project ID to `move_thread_to_project` when permitted. Confirm membership again

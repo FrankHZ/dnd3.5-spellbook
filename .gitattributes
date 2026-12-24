@@ -1,1 +1,10 @@
+# Store detected text as LF. Checkout follows local Git settings and platform defaults.
+* text=auto
+
+# Keep shell scripts readable by Unix interpreters and batch files by cmd.exe.
 *.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Preserve the bytes of icon files.
+*.ico -text
