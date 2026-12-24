@@ -1,27 +1,14 @@
 import type { SpellMechanicDetailFacet } from "@dnd/contracts";
 import { describe, expect, it } from "vitest";
 
+import vocabulary from "../../../public/locales/zh/spell-mechanic-vocabulary.json";
+
 import {
   getSpellMechanicDisplayValue,
   type SpellMechanicDisplayTranslator,
 } from "./spell-mechanics";
 
-const messages: Record<string, string> = {
-  "mechanics.values.actions.standard-action": "标准动作",
-  "mechanics.values.flags.dismissible": "可解除",
-  "mechanics.values.flags.harmless": "无害",
-  "mechanics.values.qualifiers.negates": "通过则无效",
-  "mechanics.values.ranges.medium": "中距（100 尺 + 10 尺/等级）",
-  "mechanics.values.saving-throws.will": "意志",
-  "mechanics.values.separators.list": "、",
-  "mechanics.values.spell-resistances.no": "不可用",
-  "mechanics.values.templates.amount-action": "{{amount}}个{{action}}",
-  "mechanics.values.templates.amount-unit": "{{amount}}{{unit}}",
-  "mechanics.values.templates.parenthetical": "{{base}}（{{notes}}）",
-  "mechanics.values.templates.per-level": "{{value}}/等级",
-  "mechanics.values.templates.qualified": "{{base}}，{{qualifier}}",
-  "mechanics.values.units.round": "轮",
-};
+const messages: Record<string, string> = vocabulary;
 
 const t: SpellMechanicDisplayTranslator = (key, options) => {
   const template = messages[key] ?? String(options.defaultValue ?? key);
@@ -47,6 +34,71 @@ function facet(
 }
 
 describe("spell mechanic display", () => {
+  it.each([
+    ["target", "You", "你"],
+    ["target", "One creature", "一个生物"],
+    ["target", "Creature touched", "接触到的生物"],
+    ["target", "One living creature", "一个活物"],
+    ["target", "Living creature touched", "接触到的活物"],
+    ["target", "Weapon touched", "接触到的武器"],
+    ["target", "Caster", "施法者"],
+    ["effect", "Ray", "射线"],
+    ["effect", "Magical sensor", "魔法感应器"],
+    ["effect", "One summoned creature", "一个召唤生物"],
+    ["area", "Cone", "锥形"],
+    ["area", "Cone-shaped burst", "锥形爆发"],
+    ["area", "Cone-shaped emanation", "锥形弥漫"],
+    ["range", "Melee attack", "近战攻击"],
+    ["range", "Personal or touch", "自身或接触"],
+    ["range", "Personal and touch", "自身和接触"],
+    ["savingThrow", "See text", "见正文"],
+  ] as const)(
+    "renders %s: %s only with complete metadata",
+    (field, raw, expected) => {
+      const options = { field, raw, t, language: "zh" };
+      const value = facet({
+        category: field === "range" ? "personal" : "text",
+        normalizedText: raw,
+        amount: null,
+        unit: null,
+      });
+      expect(getSpellMechanicDisplayValue({ ...options, facet: value })).toBe(
+        expected,
+      );
+      expect(
+        getSpellMechanicDisplayValue({
+          ...options,
+          facet: value,
+          language: "en",
+        }),
+      ).toBe(raw);
+      expect(
+        getSpellMechanicDisplayValue({ ...options, facet: undefined }),
+      ).toBe(raw);
+      for (const displayCoverage of ["partial", "review"] as const) {
+        expect(
+          getSpellMechanicDisplayValue({
+            ...options,
+            facet: { ...value, displayCoverage },
+          }),
+        ).toBe(raw);
+      }
+    },
+  );
+
+  it("keeps unfamiliar compound ranges even when classified as personal", () => {
+    const raw = "Personal or another range";
+    expect(
+      getSpellMechanicDisplayValue({
+        field: "range",
+        raw,
+        language: "zh",
+        t,
+        facet: facet({ category: "personal", normalizedText: raw }),
+      }),
+    ).toBe(raw);
+  });
+
   it("formats complete structured mechanics for Chinese display", () => {
     expect(
       getSpellMechanicDisplayValue({
