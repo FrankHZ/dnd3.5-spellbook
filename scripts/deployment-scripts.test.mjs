@@ -859,7 +859,7 @@ test("workflow uploads the reviewed helper and helper derives metadata from veri
   );
   assert.deepEqual(movableActionRefs, []);
   assert.match(workflow, /actions\/checkout v7[\s\S]*actions\/checkout@[a-f0-9]{40}/u);
-  assert.match(workflow, /actions\/setup-node v6[\s\S]*actions\/setup-node@[a-f0-9]{40}/u);
+  assert.match(workflow, /actions\/setup-node v7[\s\S]*actions\/setup-node@[a-f0-9]{40}/u);
   assert.match(
     workflow,
     /aws-actions\/configure-aws-credentials v6[\s\S]*aws-actions\/configure-aws-credentials@[a-f0-9]{40}/u,
