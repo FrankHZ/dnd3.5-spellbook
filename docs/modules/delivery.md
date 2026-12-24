@@ -19,8 +19,9 @@ npm run ci:portable
 
 `npm run verify` is the broad local check. Both commands start with
 [UI locale validation](../i18n.md#changing-ui-copy), build and check contracts,
-generate Prisma clients and use disposable backend API fixtures.
-`npm run ci:portable` also builds and smoke-tests the server and builds the web app.
+generate Prisma clients, build the server for runtime alias resolution and
+use disposable backend API fixtures. `npm run ci:portable` also smoke-tests
+the compiled server and builds the web app.
 
 Both commands call `npm run check:review-console`. It builds `data-tools` once,
 checks the public `data-tools/phb-review` export, then runs the console typecheck,
@@ -46,7 +47,8 @@ pull requests and pushes to `main`.
 | Data tools and review console | `npm run ci:prepare` followed by `npm run ci:data` checks data tools and the console. |
 | Python synthetic tests | Python 3.13 runs both the PDF extraction and domain inventory suites. |
 
-Each Node job runs `npm ci` in its own checkout. `ci:prepare` builds and checks
+Each job above runs `npm ci` in its own checkout. One Python test invokes a
+Node helper that needs `better-sqlite3`. `ci:prepare` builds and checks
 contracts and generates the Prisma clients. `ci:app` includes this preparation.
 Local and manual deploy validation run `npm run ci:portable`, which runs
 `ci:app` then `ci:data` and reuses the prepared files in the same checkout.

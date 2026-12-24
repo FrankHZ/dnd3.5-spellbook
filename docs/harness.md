@@ -42,7 +42,8 @@ API tests against synthetic disposable SQLite fixtures, so it does not read
 ignored local runtime databases.
 
 A separate job installs Python 3.13 and the pinned `data-tools/pdf-extract`
-package. Replay both synthetic suites from the root with the package installed.
+package. It also runs `npm ci` because the PDF binding test invokes a Node
+helper that uses `better-sqlite3`. Run both suites from the repository root.
 
 ```bash
 python -m unittest discover -s data-tools/pdf-extract/tests -v
@@ -68,6 +69,7 @@ Or run the pieces individually:
 npm run build:contracts
 npm run check:contracts
 npm run -w server db:generate
+npm run build:server
 npm run typecheck:data-tools
 npm run test:data-tools
 npm run check:review-console

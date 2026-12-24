@@ -35,7 +35,7 @@
     "i18n:diff": "npm run -w web i18n:diff",
     "test:deployment-scripts": "node --test scripts/deployment-scripts.test.mjs",
     "test:release-metadata": "node --test scripts/release-metadata.test.mjs",
-    "verify": "npm run i18n:check && npm run test:release-metadata && npm run test:deployment-scripts && npm run ci:prepare && npm run ci:data && npm run test:server && npm run test:web && npm run typecheck:web"
+    "verify": "npm run i18n:check && npm run test:release-metadata && npm run test:deployment-scripts && npm run ci:prepare && npm run build:server && npm run ci:data && npm run test:server && npm run test:web && npm run typecheck:web"
   },
   "engines": {
     "node": "^24.22.1"
