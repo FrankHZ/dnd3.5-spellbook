@@ -50,6 +50,39 @@ function parseNonNegativeInt(input: string): number | undefined {
   return value;
 }
 
+type EditableFields = Pick<
+  PreparedEntry,
+  "displayNameOverride" | "notes" | "levelOverride" | "metamagic"
+>;
+
+export function getPreparedEntryChanges(
+  opened: EditableFields,
+  draft: EditableFields,
+): EditableFields {
+  const patch: EditableFields = {};
+  for (const key of ["displayNameOverride", "notes"] as const) {
+    const value = normalizeOptionalText(draft[key] ?? "");
+    if (value !== normalizeOptionalText(opened[key] ?? "")) patch[key] = value;
+  }
+  if (draft.levelOverride !== opened.levelOverride) {
+    patch.levelOverride = draft.levelOverride;
+  }
+
+  const previous = opened.metamagic ?? [];
+  const next = draft.metamagic ?? [];
+  if (
+    previous.length !== next.length ||
+    next.some((tag, i) =>
+      tag.key !== previous[i].key ||
+      tag.name !== previous[i].name ||
+      tag.levelAdj !== previous[i].levelAdj
+    )
+  ) {
+    patch.metamagic = next.length ? next : undefined;
+  }
+  return patch;
+}
+
 function buildCustomMetamagicKey(
   name: string,
   existing: MetamagicTag[],
@@ -78,6 +111,8 @@ export function PreparedEntryEditDialog({
 }) {
   const { t } = useTranslation("collections");
   const { t: tMeta } = useTranslation("metamagic");
+  // The live entry may change in another tab while this draft is open.
+  const openedEntry = useRef(entry);
   const [open, setOpen] = useState(false);
   const [draftDisplayName, setDraftDisplayName] = useState(
     entry.displayNameOverride ?? "",
@@ -95,6 +130,7 @@ export function PreparedEntryEditDialog({
   const [customMetaLevelAdj, setCustomMetaLevelAdj] = useState("");
 
   const openDialog = () => {
+    openedEntry.current = entry;
     setDraftDisplayName(entry.displayNameOverride ?? "");
     setDraftNotes(entry.notes ?? "");
     setDraftMetamagic(entry.metamagic ?? []);
@@ -159,13 +195,13 @@ export function PreparedEntryEditDialog({
 
   const save = () => {
     if (!overrideInput.current?.reportValidity()) return;
-    const parsedLevelOverride = parseNonNegativeInt(draftLevelOverride);
-    onSave({
-      displayNameOverride: normalizeOptionalText(draftDisplayName),
-      notes: normalizeOptionalText(draftNotes),
-      metamagic: draftMetamagic.length > 0 ? draftMetamagic : undefined,
-      levelOverride: parsedLevelOverride,
+    const patch = getPreparedEntryChanges(openedEntry.current, {
+      displayNameOverride: draftDisplayName,
+      notes: draftNotes,
+      metamagic: draftMetamagic,
+      levelOverride: parseNonNegativeInt(draftLevelOverride),
     });
+    if (Object.keys(patch).length) onSave(patch);
     setOpen(false);
   };
 
