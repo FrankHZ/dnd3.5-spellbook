@@ -103,6 +103,15 @@ npm run i18n:check
 For broad layout or visual changes, combine these checks with a browser smoke
 test of the affected pages.
 
+### Frontend static checks
+
+Run `npm run check:static` from the repository root after `npm ci`.
+[Biome](../../biome.json) checks TS and TSX under `web/app` and
+`review-console/src` separately so an empty match in either fails.
+It rejects conditional Hook calls, unused imports and unused variables.
+It leaves formatting and dependency arrays alone. Review effect dependencies
+manually, including triggers such as clearing search errors on language changes.
+
 ### Standalone browser smoke
 
 On pull requests and pushes to `main`, the GitHub Application job installs

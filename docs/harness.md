@@ -33,7 +33,10 @@ npm run ci:portable
 npm run -w data-tools test:portable
 ```
 
-Both root validation commands run `npm run i18n:check` first.
+Both root validation commands run `npm run i18n:check` first, followed by
+[frontend static checks](modules/web.md#frontend-static-checks) in
+`npm run check:static`. The Application job runs both through `ci:app`.
+
 `npm run ci:portable` runs `ci:app` then `ci:data` in one checkout. GitHub
 Actions runs the same groups in [separate jobs](modules/delivery.md#ci), each
 with its own contracts build and generated Prisma clients. The application
