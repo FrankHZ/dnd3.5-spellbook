@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { getSpellsBatch } from "~/api/spells";
 import { useDisplayPrefs } from "~/features/display/useDisplayPrefs";
 import { useAppI18n } from "~/i18n/hooks/useAppI18n";
 import { useCollections } from "~/state/collections-state";
@@ -13,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
 import { Button } from "~/components/ui/button";
 import { ButtonGroup } from "~/components/ui/button-group";
 import { StatusCard } from "~/components/StatusCard";
+import { useSpellsBatch } from "../useSpellsBatch";
 import { BulkPasteDialog } from "./BulkPasteDialog";
 import { PreparedCopyDialog } from "./PreparedCopyDialog";
 import { PreparedTable } from "./PreparedTable";
@@ -41,7 +40,7 @@ type ViewMode = "normal" | "edit";
 
 export function PreparedBookDetail({ book }: { book: PreparedBook }) {
   const { t } = useTranslation("collections");
-  const { lang, queryKey, name } = useAppI18n();
+  const { lang, name } = useAppI18n();
   const { preparedBook } = useCollections();
   const [mode, setMode] = useState<ViewMode>("normal");
   const [showEmptyLevels, setShowEmptyLevels] = useState(false);
@@ -114,23 +113,14 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
     () => getPreparedSpellIds(book.entries),
     [book.entries],
   );
-  const batchQuery = useQuery({
-    queryKey: [
-      "prepared-batch",
-      { bookId: book.id, ids: spellIds.join(","), ...queryKey },
-    ],
-    queryFn: ({ signal }) => getSpellsBatch(spellIds, signal),
-    enabled: spellIds.length > 0,
-  });
-
-  const spells = batchQuery.data?.items ?? [];
-  const byId = useMemo(() => new Map(spells.map((s) => [s.id, s])), [spells]);
+  const batchQuery = useSpellsBatch(spellIds);
+  const { items: spells, byId } = batchQuery;
   const copyReady = isPreparedCopyReady({
     entries: book.entries,
     byId,
     isBatchSuccess: batchQuery.isSuccess,
     isBatchFetching: batchQuery.isFetching,
-    missingIds: batchQuery.data?.missingIds ?? [],
+    missingIds: batchQuery.missingIds,
   });
 
   const columns = useMemo(
@@ -358,7 +348,15 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
                 />
               )}
 
-              {!batchQuery.isLoading && !batchQuery.isError && (
+              {batchQuery.missingIds.length > 0 && (
+                <StatusCard
+                  description={t("spells.missing-ids", {
+                    ids: batchQuery.missingIds.join(", "),
+                  })}
+                />
+              )}
+
+              {spells.length > 0 && (
                 <PreparedTable
                   bookId={book.id}
                   columns={columns}

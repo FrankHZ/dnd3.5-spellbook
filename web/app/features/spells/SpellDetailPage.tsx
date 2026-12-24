@@ -255,7 +255,10 @@ export default function SpellDetailPage() {
 
         <div className="app-spell-detail-reading space-y-4">
           <DescriptionSection description={getSpellDescription(spell, lang)} />
-          <RelatedSpellsSection spell={spell} />
+          <RelatedSpellsSection
+            spell={spell}
+            enabled={!query.isPlaceholderData}
+          />
         </div>
       </div>
     </div>

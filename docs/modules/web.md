@@ -31,6 +31,18 @@ capability errors without discarding URL scope. Spell Detail owns detailed
 reference rendering. Collections own local spellbook and prepared-spell browser
 state.
 
+After startup, rulebook, prestige and language changes refresh bootstrap
+queries without reopening the loading banner. Errors remain visible. Detail
+and related rows may stay visible during a refresh of the same spell. Wait
+for its localized name before starting a new related search. Changing spell
+IDs clears the previous detail and related rows.
+
+Prepared and favorite lists reuse batch results by language, variant and ID,
+including confirmed missing IDs. Only unresolved IDs need a request. Keep
+loaded rows visible on incremental failure and allow prepared copy only when
+every entry is resolved to a spell. Keyboard removal moves focus to an
+adjacent edit button or spell link, then Back when no rows remain.
+
 Normalized filter controls should consume `GET /api/meta/filters` vocabulary.
 Base component filters use server-provided `componentKeys` with `all`
 semantics. Mechanics filters use server-provided casting time, range,
@@ -141,13 +153,16 @@ dependency install in that mode.
 The [suite](../../web/browser/smoke.spec.ts) checks English desktop and
 Chinese 390px touch interactions in Chromium, including filters, table
 semantics, mechanic notes, publication selection and class previews, prepared
-slots, keyboard navigation and cross-tab updates. Each case gets fresh storage.
+slots, keyboard navigation and cross-tab updates. The
+[refresh cases](../../web/browser/refresh.spec.ts) hold back detail and related
+requests, change spell IDs, and exercise incremental batch failures and copy
+readiness. Each case gets fresh storage.
 [Request interception](../../web/browser/fixtures.ts) serves the built SPA
 from `web/build/client` and synthetic API responses. Unexpected network
 requests and uncaught page errors fail the case. No server or database is
 needed. Keep device and visual review for layouts outside these assertions.
 
-Allow about four seconds locally for one worker, excluding install and build.
+Allow several seconds locally for one worker, excluding install and build.
 Use `npm run test:browser -w web -- --grep "390px" --trace on` to isolate
 touch failures or `--repeat-each=3` to check stability. Inspect the reported
 assertion and any local trace under `web/node_modules/.cache/browser-smoke`
