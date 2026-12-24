@@ -5,7 +5,7 @@
 | Player · Find a spell | `/browse`, `/search` | Filter by list and level or search names and text | Shared URLs leave book selection to each browser | [Browse](#browse), [Search](#search) |
 | Player · Save a shortlist | Full card or spell detail → Add to favorites | Review saved spells at `/spellbooks` | One favorite per spell ID | [Favorites](#spellbooks-and-favorites) |
 | Player · Track daily spells | Prepare → `/spellbooks` → Prepared | Add copies, mark uses and reserve entries | You check slot limits and eligibility | [Prepared spells](#prepared-spells) |
-| Player · Back up a book | Open a book at `/spellbooks` | Export JSON and import it in another browser | Replace can discard existing entries | [Import and export](#json-import-and-export) |
+| Player · Back up a book | Open a book at `/spellbooks` | Export JSON and import it in another browser | Confirm replacement only after reviewing skipped entries | [Import and export](#json-import-and-export) |
 | DM · Set table sources | `/publications` | Choose books and narrow class suggestions | Choices apply locally and cannot enforce campaign rules | [Publications](#publications) |
 | DM · Check a ruling | Open a spell name → `/spells/:id` | Compare mechanics, sources and related versions | Related entries appear only for known matches | [Spell detail](#spell-detail) |
 | Either · Flag a content error | Spell overview → Report an error | Send a private note or copy the draft | Submission requires configured verification | [Reports](#content-reports) |
@@ -32,6 +32,10 @@ prepared rules/content data served through backend APIs.
 - collections and preferences use browser storage for this site and profile.
   Clearing site data can erase them. Export each book before switching browsers
   or devices. The app-state DB has no user-facing features
+- tabs for this site in the same browser profile pick up saved Favorites and
+  Prepared changes. Each sequential edit uses the latest saved collection,
+  even when a tab still shows an older view. Simultaneous writes are not
+  atomic and can overwrite each other. Edit in one tab at a time
 - shared Browse and Search links carry URL filters and pagination. The recipient's
   book selection, card display and collections stay local. Loading spell records
   and resolving pasted names still require the API
@@ -381,6 +385,9 @@ This is a basic tracker. Players decide which spells and slots are legal.
 - select classes or domains to group entries by the lowest matching level.
   With no match, the calculation uses the lowest available level. Metamagic
   adjusts that level. An explicit level override takes precedence
+- levels outside 0–9 appear separately under their actual values. For example,
+  a level 9 spell with a +2 adjustment appears under **Level 11 · Out of range**.
+  In **Edit** mode, correct the level override or metamagic manually
 - in **Normal** mode, select an unlocked entry to mark it used or undo a use.
   **Reset used** restores all used copies in the book and leaves reservations
   intact
@@ -391,7 +398,9 @@ This is a basic tracker. Players decide which spells and slots are legal.
   Loading and batch errors have
   separate states so an incomplete grid does not look like an empty book
 - simple copy puts names in level columns as tab-separated text (TSV).
-  Detailed copy includes IDs, names, levels, prepared and used counts,
+  After levels 0–9 it appends one column per out-of-range level present,
+  such as `Level 11 (out of range)`
+- detailed copy includes IDs, names, levels, prepared and used counts,
   adjustments and notes. It can group matching rows. Use JSON to preserve
   individual reservations
 - both copy options require a nonempty book and successfully loaded spell
@@ -419,17 +428,23 @@ site preferences stay outside the file. Use the matching book's import action.
 
 - The Favorites export uses `schemaVersion`, `exportedAt` and `favoriteSpellIds`.
   IDs are normalized to unique positive integers. Merge keeps existing IDs
-  and adds new ones. Replace keeps only imported IDs
+  and adds new ones without a replacement preview
 - Prepared exports `preparedEntries` and `resolutionPrefs` with book metadata.
   Import replaces entries and class/domain selections together. Separate
   copies of one spell retain their individual states
 - both importers check the schema version and required array, normalize values
-  and check candidate spell IDs against the API. Invalid entries and missing
-  IDs are skipped and reported. **Export before replacing** because a valid
-  file can leave the book empty after filtering
+  and verify spell IDs through the API. Empty files, imports with no valid
+  matches and failed verification leave the current book intact
+- before replacing either book, review the current count, valid incoming
+  entries, skipped count and any missing spell IDs. Export a backup of the
+  current book, cancel, or confirm to keep only the verified incoming entries
+- if the target book changes during verification or before confirmation,
+  the import stops. Review the latest book and start the import again
 
 Key code:
 
+- `web/app/features/collections/useBookImport.tsx`
+- `web/app/features/collections/book-import.ts`
 - `web/app/features/collections/spell-id/SpellIdBookJsonActions.tsx`
 - `web/app/features/collections/spell-id/spell-id-json.ts`
 - `web/app/features/collections/prepared/PreparedBookJsonActions.tsx`
