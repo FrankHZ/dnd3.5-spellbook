@@ -11,16 +11,66 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  portable:
-    name: Portable validation
+  app:
+    name: Application
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '>=24.22.1 <25'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate locales, release metadata, deployment scripts, server and web
+        run: npm run ci:app
+
+      - name: Install Chromium headless shell and Linux dependencies
+        run: ./node_modules/.bin/playwright install --with-deps chromium --only-shell
+
+      - name: Run browser smoke against the existing web build
+        run: npm run test:browser -w web
+
+  data:
+    name: Data tools and review console
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '>=24.22.1 <25'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare contracts and Prisma clients
+        run: npm run ci:prepare
+
+      - name: Validate data tools and review console
+        run: npm run ci:data
+
+  python:
+    name: Python synthetic tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The PDF binding test invokes a Node helper that uses better-sqlite3.
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '>=24.22.1 <25'
           cache: npm
@@ -29,7 +79,7 @@ jobs:
         run: npm ci
 
       - name: Setup Python for PDF extraction tests
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
 
@@ -42,5 +92,17 @@ jobs:
       - name: Test domain-list and power inventories with synthetic spans
         run: python -m unittest discover -s data-tools/audits -p 'test_sc_domain_*.py' -v
 
-      - name: Run portable validation
-        run: npm run ci:portable
+  portable:
+    name: Portable validation
+    needs: [app, data, python]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every validation job to succeed
+        env:
+          APP: ${{ needs.app.result }}
+          DATA: ${{ needs.data.result }}
+          PYTHON: ${{ needs.python.result }}
+        run: |
+          echo "app=$APP data=$DATA python=$PYTHON"
+          test "$APP" = success && test "$DATA" = success && test "$PYTHON" = success

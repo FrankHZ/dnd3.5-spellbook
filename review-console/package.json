@@ -8,8 +8,10 @@
     "build": "vite build",
     "start": "npm run prepare-runtime && tsx src/server/launcher.ts --preview",
     "smoke:local": "npm run prepare-runtime && vite build && tsx src/server/local-smoke.ts",
-    "typecheck": "npm run prepare-runtime && tsc -p tsconfig.json --noEmit",
-    "test": "npm run prepare-runtime && vite build && vitest run"
+    "typecheck": "npm run prepare-runtime && npm run typecheck:prepared",
+    "typecheck:prepared": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run prepare-runtime && npm run test:prepared",
+    "test:prepared": "npm run build && vitest run"
   },
   "dependencies": {
     "data-tools": "0.0.1",

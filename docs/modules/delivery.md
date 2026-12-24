@@ -17,10 +17,16 @@ npm run verify
 npm run ci:portable
 ```
 
-`npm run verify` is the local broad validation command. `npm run ci:portable` is
-the clean-checkout CI subset and includes backend API tests against disposable
-fixtures. Local development should normally start with targeted checks; PR CI is
-the full portable merge gate.
+`npm run verify` is the broad local check. Both commands start with
+[UI locale validation](../i18n.md#changing-ui-copy), build and check contracts,
+generate Prisma clients, build the server for runtime alias resolution and
+use disposable backend API fixtures. `npm run ci:portable` also smoke-tests
+the compiled server and builds the web app.
+
+Both commands call `npm run check:review-console`. It builds `data-tools` once,
+checks the public `data-tools/phb-review` export, then runs the console typecheck,
+one Vite build and Vitest. Standalone `typecheck:review-console` and
+`test:review-console` still prepare their own runtime.
 
 Local data acceptance remains explicit:
 
@@ -32,12 +38,31 @@ Do not wire ignored local data or local SQLite DB fingerprints into portable CI.
 
 ## CI
 
-The CI workflow lives at:
+The [CI workflow](../../.github/workflows/ci.yml) runs three jobs in parallel on
+pull requests and pushes to `main`.
 
-- `.github/workflows/ci.yml`
+| Job | Checks |
+| --- | --- |
+| Application | `npm run ci:app` checks locales, frontend static rules, release metadata, deployment scripts, contracts, server and web. Playwright then runs [browser smoke](web.md#standalone-browser-smoke) against the same build. |
+| Data tools and review console | `npm run ci:prepare` followed by `npm run ci:data` checks data tools and the console. |
+| Python synthetic tests | Python 3.13 runs both the PDF extraction and domain inventory suites. |
 
-It runs on pull requests and pushes to `main`, installs dependencies with
-`npm ci`, and runs `npm run ci:portable`.
+Each job above runs `npm ci` in its own checkout. One Python test invokes a
+Node helper that needs `better-sqlite3`. `ci:prepare` builds and checks
+contracts and generates the Prisma clients. `ci:app` includes this preparation.
+Local and manual deploy validation run `npm run ci:portable`, which runs
+`ci:app` then `ci:data` and reuses the prepared files in the same checkout.
+Only the GitHub Application job installs Chromium. Local `verify` and
+`ci:portable` and the deployment workflow require no browser.
+
+Keep the required check name `Portable validation`. This job always evaluates
+all three results and passes only when every job succeeded. When adding a job,
+include it in both `needs` and the success check. Pin each action to its full
+upstream commit SHA and keep the release tag in the adjacent comment.
+
+[Dependabot](../../.github/dependabot.yml) checks the npm workspaces and GitHub
+Actions weekly. It groups npm minor and patch version updates together and
+groups action updates separately. npm major versions remain individual updates.
 
 Treat `main` as remote-managed. Normal changes should be pushed as feature
 branches, reviewed through PRs, and merged by the remote provider after CI.
