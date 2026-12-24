@@ -1,0 +1,55 @@
+---
+name: ui-review
+description: Review rendered Spellbook UI changes for layout, bilingual readability and interaction before handoff. Use for frontend visual or usability checks, including explicit visual acceptance. Skip for non-UI work.
+---
+
+# Review an affected flow
+
+Follow [UI review](../../../docs/feature-workflow.md#ui-review) and the
+[validation matrix](../../../AGENTS.md#validation-and-conditional-references).
+
+1. Name the page, user goal, primary action, what should stand out first and
+   what can stay secondary. Preserve explicit constraints and reserved sign-off.
+   Compare two plausible placements against nearby screens. Choose one and
+   explain the tradeoff.
+2. Open the permitted local preview in an isolated browser with synthetic
+   content. Record the revision, route, setup and steps to reach the state.
+   Include a long label and relevant variants such as empty results or a
+   retained selection. Keep captures local and private.
+3. Run the checks below. Compare desktop and phone screenshots side by side.
+   If a problem appears, adjust within scope and repeat the same steps at the
+   failing size and adjacent widths. Compare before and after. Report defects
+   outside the assignment without changing unrelated behavior.
+
+## Checks
+
+- In **English and Chinese**, set the viewport to **320, 390, 820, 1000 and
+  1440 CSS px** wide. Check the initial and changed states. In the page console
+  compare `document.documentElement.scrollWidth` with
+  `document.documentElement.clientWidth`. Investigate excess width. Inspect
+  wrapping, clipping, overlaps, reading order and action reachability even
+  when widths match. Distinguish intentional inner scrolling from page overflow.
+- Use Tab and Shift+Tab. Check order, visible focus and access to every action.
+  Activate buttons separately with Enter and Space, links with Enter. Check
+  one effect per activation and a sensible focus destination after changes
+  or dismissal.
+- On a touch viewport confirm `matchMedia("(hover: none)").matches`. Without
+  hovering, find and tap each action. Check that adjacent targets are distinct
+  and scrolling still lets the user reach them.
+- For a row or card with a secondary control, record both effects separately.
+  Exercise the child by keyboard and tap. Verify its effect once and no parent
+  navigation, expansion or selection. Then activate the parent independently
+  to prove it still works.
+
+## Example and handoff
+
+Try a synthetic search result with “Open spell details” / “打开法术详情”
+and a separate “Save to spellbook” / “保存到法术书” button inside the row.
+Start unsaved. Save, verify the saved state and unchanged details view, then
+open details from the title. Reset before each input method.
+
+Report each affected page, design reason and replay steps. Group identical
+results by language, width, state and input. List failures with expected and
+observed effects. Mark untested combinations and reasons explicitly, and
+explain inapplicable checks. Identify fixtures and emulation limits. Keep a
+requested visual preview available for the user's decision before merge.
