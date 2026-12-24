@@ -43,7 +43,7 @@ pull requests and pushes to `main`.
 
 | Job | Checks |
 | --- | --- |
-| Application | `npm run ci:app` checks locales, release metadata, deployment scripts, contracts, server and web. |
+| Application | `npm run ci:app` checks locales, frontend static rules, release metadata, deployment scripts, contracts, server and web. Playwright then runs [browser smoke](web.md#standalone-browser-smoke) against the same build. |
 | Data tools and review console | `npm run ci:prepare` followed by `npm run ci:data` checks data tools and the console. |
 | Python synthetic tests | Python 3.13 runs both the PDF extraction and domain inventory suites. |
 
@@ -52,6 +52,8 @@ Node helper that needs `better-sqlite3`. `ci:prepare` builds and checks
 contracts and generates the Prisma clients. `ci:app` includes this preparation.
 Local and manual deploy validation run `npm run ci:portable`, which runs
 `ci:app` then `ci:data` and reuses the prepared files in the same checkout.
+Only the GitHub Application job installs Chromium. Local `verify` and
+`ci:portable` and the deployment workflow require no browser.
 
 Keep the required check name `Portable validation`. This job always evaluates
 all three results and passes only when every job succeeded. When adding a job,

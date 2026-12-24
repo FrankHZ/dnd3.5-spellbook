@@ -56,7 +56,7 @@ export function MultiSelectPicker(props: {
   items: PickerItem[];
   selectedIds: number[];
   onChange: (nextIds: number[]) => void;
-  // optional: control how badges look
+  // Kept for callers that pass a badge variant. Chips use the same styling.
   badgeVariant?: "secondary" | "outline" | "default";
 }) {
   const {
@@ -65,7 +65,6 @@ export function MultiSelectPicker(props: {
     items,
     selectedIds,
     onChange,
-    badgeVariant = "secondary",
   } = props;
 
   const [open, setOpen] = React.useState(false);

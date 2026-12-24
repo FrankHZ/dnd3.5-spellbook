@@ -32,7 +32,6 @@ import {
   createReviewApi,
   readReviewToken,
   ReviewApiError,
-  type ReviewApi,
 } from "./api";
 import { createNavigationGuard } from "./navigation-guard";
 import { PdfEvidenceViewer } from "./PdfEvidenceViewer";

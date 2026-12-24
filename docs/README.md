@@ -4,7 +4,9 @@ Choose the relevant topic for the task; this is a lookup index, not a required
 reading sequence. [GitHub issues](https://github.com/FrankHZ/dnd3.5-spellbook/issues)
 own future scope, acceptance, dependencies and pending decisions. PRs/checks
 record implementation evidence, and Git records checked-out state and history.
-These documents describe durable current behavior and operating constraints.
+Start with the [agent guide](../AGENTS.md) for repository rules. Search
+[modules](modules/) for implementation boundaries and [operations](operations/)
+for current procedures. Follow links to historical evidence only as needed.
 
 ## Product And Implementation
 
@@ -32,7 +34,24 @@ These documents describe durable current behavior and operating constraints.
 - [Public repository boundaries](operations/public-repo-notes.md) and
   [source credits](credits/).
 
-## Task-Specific References
+## Suspended PHB Workflow
+
+The [private review console](../review-console/README.md) and its
+[module boundary](modules/review-console.md) concern the suspended PHB workflow.
+Its [resumption safeguards](releases/v1.4/phb-source-and-errata-plan.md#paused-workflow-execution-safeguards)
+remain applicable to an explicitly authorized resumption; they are not a dice
+intake or normal startup prerequisite.
+
+## Historical Evidence
+
+- [MVP plans](mvp/) describe earlier designs and milestones.
+- [Release records](releases/) document version-specific plans and acceptance.
+- [Reports](reports/) record findings for individual audits, pilots and deliveries.
+  Check the linked issue or current procedure for the scope of each finding.
+
+These records do not define current queues, override current contracts or
+authorize writes. Preserve frozen evidence in place. Update commands and
+technical contracts in the owning topic and track progress in GitHub.
 
 The [v1.5.0 release notes](releases/v1.5/README.md) cover changes
 since v1.4.0.
@@ -41,14 +60,3 @@ The [v1.4 content acceptance snapshot](releases/v1.4/ACCEPTANCE.md) records the
 delivered SC HTML and database scope, production evidence, and known exclusions.
 It does not certify complete corpus QA. Published tags and release notes live in
 [GitHub Releases](https://github.com/FrankHZ/dnd3.5-spellbook/releases).
-
-The [private review console](../review-console/README.md) and its
-[module boundary](modules/review-console.md) concern the suspended PHB workflow.
-Its [resumption safeguards](releases/v1.4/phb-source-and-errata-plan.md#paused-workflow-execution-safeguards)
-remain applicable to an explicitly authorized resumption; they are not a dice
-intake or normal startup prerequisite.
-
-Historical files under `releases/` and `mvp/` are plans and acceptance
-evidence, not current work queues or automatic authority over current topic
-docs. Do not update frozen history to track later work. Keep commands and
-technical contracts in their owning topic; do not copy issue status into docs.

@@ -14,7 +14,6 @@ import { useAppI18n } from "~/i18n/hooks/useAppI18n";
 import { useUserPrefs } from "~/state/user-prefs-state";
 
 const RELATED_SEARCH_PAGE_SIZE = 50;
-const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 
 function normalizeSpellName(value: string) {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
