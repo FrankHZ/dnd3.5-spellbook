@@ -34,21 +34,23 @@
    the PR head and target revision, inspects the diff against the issue and
    [authority boundaries](#architecture-correspondence), and checks behavior,
    dependency compatibility and CI. Reuse matching evidence and target gaps
-   or regressions. Send consolidated findings to the implementer for another
-   pass. Recheck head, base and overlapping PRs before merge. A changed head
-   needs fresh review and remote CI. Reassess integration and refresh affected
-   evidence if the base moves.
+   or regressions. Send consolidated in-scope findings to the implementer
+   for fixes in the same PR. Recheck head, base and overlapping PRs before
+   merge. A changed head needs fresh review and remote CI. Reassess
+   integration and refresh affected evidence if the base moves.
 6. **Close out.** Main-gate follows [authorized merge](#authorized-merge)
-   and reports acceptance and the merge outcome.
+   and reports acceptance and the merge outcome. Open a separate issue for
+   independent, non-blocking follow-ups without holding the accepted PR.
 
 ## Authorized Merge
 
-"Merge if it passes" grants conditional merge authorization for the agreed
-scope. After independent acceptance and successful required remote CI, merge
-each eligible PR in dependency order as it clears its gates. Reuse that
-authorization without asking again or holding eligible PRs for a batch. Wait when
-authorization is missing, the user requested a pause, or reserved visual
-acceptance is still pending.
+The user has authorized main-gate to merge this project's PRs within their
+agreed scope by default. Merge each eligible PR promptly in dependency order
+once independent acceptance, dependency checks and required remote CI pass.
+Reuse the standing authorization without asking again for each PR. A stop at
+handoff in the implementation assignment applies to the implementer. Follow
+any user instruction to pause, review only, reserve visual acceptance or
+restrict publication.
 
 If CI is the only remaining gate, use auto-merge only when the mechanism can
 enforce the reviewed head, dependency order and all merge conditions, including
@@ -60,9 +62,12 @@ main revision for the next dependent PR's integration checks.
 
 Before merging, check [Cloudflare build watch
 paths](operations/deployment.md#cloudflare-workers-build), including shared
-inputs such as the root lockfile. If merging can auto-publish the frontend,
-verify authorization covers that effect. Verify release status separately.
-Backend deployment and DB writes each require explicit scope and authorization.
+inputs such as the root lockfile. Standing merge authorization covers the
+normal automatic frontend build and publication. Hold the merge if its
+automatic effects would conflict with a user's publication restriction.
+Verify release status separately. Manual production deployment, DB writes,
+credential changes and cross-chat messaging retain their own authorization
+requirements.
 
 ## Model And Reasoning Selection
 
