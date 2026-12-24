@@ -25,6 +25,7 @@ import {
 } from "./PreparedClassSidebar";
 import { useMetaNames } from "~/i18n/hooks/useMetaNames";
 import { useClassScope } from "~/bootstrap/useClassScope";
+import { useDomainScope } from "~/bootstrap/useDomainScope";
 import { useBootstrap } from "~/bootstrap/useBootstrap";
 import {
   buildPreparedColumns,
@@ -52,7 +53,6 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
       ? metaNameWithEn
       : metaName;
   const boot = useBootstrap();
-  const { domainById } = boot;
   const { selectedClassIds, selectedDomainIds } = preparedBook.getPrefs(
     book.id,
   );
@@ -62,6 +62,10 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
     classById,
     label,
   } = useClassScope(boot, selectedClassIds);
+  const domains = useDomainScope(boot, selectedDomainIds);
+  function domainLabel(id: number) {
+    return domains.label(id, (item) => classDomainName("domains", item));
+  }
   function classLabel(id: number) {
     const item = classById.get(id);
     return label(id, item ? classDomainName("classes", item) : "");
@@ -105,9 +109,9 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
     return selectedDomainIds.map((id) => ({
       type: "domain",
       id,
-      name: classDomainName("domains", domainById.get(id)),
+      name: domainLabel(id),
     })) satisfies DomainOption[];
-  }, [selectedDomainIds, classDomainName, domainById]);
+  }, [selectedDomainIds, domainLabel]);
 
   const spellIds = useMemo(
     () => getPreparedSpellIds(book.entries),
@@ -164,7 +168,7 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
 
       for (const dl of dms) {
         const id = dl.id;
-        if (!domainById.has(id)) continue;
+        if (!domains.candidates.has(id)) continue;
         if (selectedDomainSet.has(id)) continue;
         inc("domain", id);
       }
@@ -175,10 +179,7 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
         const [type, idStr] = key.split(":") as [OptionType, string];
         const id = Number(idStr);
 
-        const display =
-          type === "class"
-            ? classLabel(id)
-            : classDomainName("domains", domainById.get(id));
+        const display = type === "class" ? classLabel(id) : domainLabel(id);
 
         return {
           type,
@@ -207,8 +208,8 @@ export function PreparedBookDetail({ book }: { book: PreparedBook }) {
     selectedDomainIds,
     eligible,
     classLabel,
-    domainById,
-    classDomainName,
+    domains.candidates,
+    domainLabel,
     t,
   ]);
 

@@ -41,6 +41,7 @@ export type DisplayPrefs = {
 export type UserPrefsStateV1 = {
   storageVersion: 1;
   restrictClassSources: boolean;
+  restrictDomainSources: boolean;
   includePrestige: boolean;
   selectedRulebookIds: number[];
   browseQuery: BrowseQuery;

@@ -7,6 +7,7 @@ import {
   hasApiErrorCode,
 } from "~/api/http";
 import { searchSpells } from "~/api/spells";
+import { useDomainScope } from "~/bootstrap/useDomainScope";
 import { useBootstrap } from "~/bootstrap/useBootstrap";
 import Pager from "~/components/Pager";
 import { SpellCard } from "~/components/SpellCard";
@@ -157,15 +158,8 @@ export default function SearchSpellsPage() {
       .map((item) => name(item));
   }, [boot.classes.data?.items, name, searchScope.classIds]);
 
-  const domainLabels = useMemo(() => {
-    const domainById = new Map(
-      (boot.domains.data?.items ?? []).map((item) => [item.id, item]),
-    );
-    return searchScope.domainIds
-      .map((id) => domainById.get(id))
-      .filter((item): item is NonNullable<typeof item> => Boolean(item))
-      .map((item) => name(item));
-  }, [boot.domains.data?.items, name, searchScope.domainIds]);
+  const domains = useDomainScope(boot, searchScope.domainIds);
+  const domainLabels = searchScope.domainIds.map((id) => domains.label(id));
 
   return (
     <div className="page-side">
@@ -194,6 +188,7 @@ export default function SearchSpellsPage() {
           <Separator />
 
           <ClassAndDomainSelector
+            domains={domains}
             classIds={searchScope.classIds}
             domainIds={searchScope.domainIds}
             onChangeClasses={(classIds) => updateSearchScope({ classIds })}

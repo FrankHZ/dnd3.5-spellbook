@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicationStats, ClassListResponse } from "@dnd/contracts";
-import { classScope } from "./class-scope";
+import { classScope } from "./source-scope";
 
 function available(rulebookIds = [86], ids = [1, 16, 99]): ClassListResponse {
   return {

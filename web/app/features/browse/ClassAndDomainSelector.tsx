@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useClassScope } from "~/bootstrap/useClassScope";
+import type { useDomainScope } from "~/bootstrap/useDomainScope";
 import { useBootstrap } from "~/bootstrap/useBootstrap";
 import {
   MultiSelectPicker,
@@ -10,11 +11,13 @@ import { useAppI18n } from "~/i18n/hooks/useAppI18n";
 
 export function ClassAndDomainSelector({
   classIds,
+  domains,
   domainIds,
   onChangeClasses,
   onChangeDomains,
 }: {
   classIds: number[];
+  domains: ReturnType<typeof useDomainScope>;
   domainIds: number[];
   onChangeClasses: (next: number[]) => void;
   onChangeDomains: (next: number[]) => void;
@@ -29,7 +32,6 @@ export function ClassAndDomainSelector({
   const { t } = useTranslation("spell-browse");
 
   const { candidates, classById, label } = useClassScope(boot, classIds);
-  const domains = boot.domains.data?.items ?? [];
 
   const classItems: PickerItem[] = [
     ...new Set([...candidates, ...classIds]),
@@ -42,10 +44,9 @@ export function ClassAndDomainSelector({
     };
   });
 
-  const domainItems: PickerItem[] = domains.map((d) => ({
-    id: d.id,
-    name: displayName(d),
-  }));
+  const domainItems: PickerItem[] = [
+    ...new Set([...domains.candidates, ...domainIds]),
+  ].map((id) => ({ id, name: domains.label(id, displayName) }));
 
   return (
     <div className="space-y-3">

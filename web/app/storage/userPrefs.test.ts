@@ -16,24 +16,39 @@ describe("user preferences storage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps an older class restriction independent of domain filtering", () => {
+    localStorage.setItem(
+      LS_KEY_PREFS,
+      JSON.stringify({ storageVersion: 1, restrictClassSources: true }),
+    );
+    expect(loadState()).toMatchObject({
+      restrictClassSources: true,
+      restrictDomainSources: false,
+    });
+  });
+
   it("opts in only for a stored boolean and preserves empty book scope", () => {
-    for (const restrictClassSources of [undefined, "true", false]) {
+    for (const restrictClassSources of [undefined, null, "true", false]) {
       localStorage.setItem(
         LS_KEY_PREFS,
         JSON.stringify({
           storageVersion: 1,
           restrictClassSources,
+          restrictDomainSources: restrictClassSources,
         }),
       );
       expect(loadState().restrictClassSources).toBe(false);
+      expect(loadState().restrictDomainSources).toBe(false);
     }
     saveState({
       ...DEFAULT_STATE,
       restrictClassSources: true,
+      restrictDomainSources: true,
       selectedRulebookIds: [],
     });
     expect(loadState()).toMatchObject({
       restrictClassSources: true,
+      restrictDomainSources: true,
       selectedRulebookIds: [],
     });
   });
