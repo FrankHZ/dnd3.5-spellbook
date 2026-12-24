@@ -133,42 +133,38 @@ export function SpellCard({
               </span>
             )}
           </div>
-
-          {showFullDetails && (
-            <div className="app-spell-card-details mt-2.5 grid gap-3 border-l pl-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
-              <div className="min-w-0 space-y-1 text-xs leading-5 text-muted-foreground">
-                <div>
-                  <SpellTaxonomyLine
-                    schoolText={schoolText}
-                    descriptors={descriptorLabels}
-                    lang={lang}
-                  />
-                </div>
-
-                {classLevelsText && (
-                  <div className="line-clamp-2 break-words">
-                    {classLevelsText}
-                  </div>
-                )}
-
-                {domainLevelsText && (
-                  <div className="line-clamp-2 break-words">
-                    {domainLevelsText}
-                  </div>
-                )}
-              </div>
-
-              {showActions && (
-                <SpellActionButtons
-                  spellId={spell.id}
-                  orientation="horizontal"
-                  className="sm:justify-end"
-                />
-              )}
-            </div>
-          )}
         </div>
       </div>
+
+      {showFullDetails && (
+        <div className="app-spell-card-details mt-2.5 grid gap-3 border-l pl-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
+          <div className="min-w-0 space-y-1 text-xs leading-5 text-muted-foreground">
+            <div>
+              <SpellTaxonomyLine
+                schoolText={schoolText}
+                descriptors={descriptorLabels}
+                lang={lang}
+              />
+            </div>
+
+            {classLevelsText && (
+              <div className="line-clamp-2 break-words">{classLevelsText}</div>
+            )}
+
+            {domainLevelsText && (
+              <div className="line-clamp-2 break-words">{domainLevelsText}</div>
+            )}
+          </div>
+
+          {showActions && (
+            <SpellActionButtons
+              spellId={spell.id}
+              orientation="horizontal"
+              className="sm:justify-end"
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

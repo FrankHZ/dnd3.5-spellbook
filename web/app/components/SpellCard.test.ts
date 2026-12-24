@@ -65,4 +65,24 @@ describe("shared spell card report action", () => {
       );
     },
   );
+
+  it("renders full-detail metadata as a full-width sibling below the source-badge row", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        {},
+        createElement(SpellCard, {
+          spell,
+          detailMode: "full",
+          showActions: true,
+        }),
+      ),
+    );
+
+    const primaryRowClose = html.indexOf("</div></div></div>");
+    const detailsStart = html.indexOf('class="app-spell-card-details');
+
+    expect(primaryRowClose).toBeGreaterThan(-1);
+    expect(detailsStart).toBeGreaterThan(primaryRowClose);
+  });
 });
