@@ -46,6 +46,7 @@ owning workflow's explicit authorization.
 
 - [Readonly action context QA and bounded terminology frequencies](../docs/operations/action-qa.md)
 - [Readonly saving-throw field/body context QA](../docs/operations/save-qa.md)
+- [Cross-book body and summary corrections](../docs/operations/cross-book-corrections.md)
 - [Fixed accepted action-clause corrections and search recovery](../docs/operations/action-corrections.md)
 - [Fixed rollout successor and ordered action-patch recovery](../docs/operations/action-rollout.md)
 - [CHM parsing and Chinese imports](../docs/operations/import-workflow.md#chm-and-entity-translations)
