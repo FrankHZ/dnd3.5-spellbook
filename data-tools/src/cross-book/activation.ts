@@ -14,7 +14,7 @@ export function overlayRow(t: Target): OverlayRow {
   const {id, book, chm, effective, issue, path, body} = t;
   assert(body);
   const common = {schemaVersion: 1, acceptedRevision: revision, targetId: id, language: "zh"};
-  const reference = `chm-reference:${id}`;
+  const reference = issue === 704 ? chm.sourceKey : `chm-reference:${id}`;
   const nameProvenanceJson = effective ? effective.nameProvenanceJson : JSON.stringify({
     ...common, field: "name", origin: {kind: "chm", sourceKey: reference},
     input: {revision, path, targetId: id, field: "chinese.name"},
@@ -27,7 +27,8 @@ export function overlayRow(t: Target): OverlayRow {
   const input = {revision, path, targetId: id, field: "descriptionHtml", sourceKey};
   const bodyProvenanceJson = JSON.stringify({...common, field: "body", origin: {kind: "native", sourceKey}, input,
     evidence: {...input, issue, kind: "DB-English", scope: "whole-body", rulebookId: book,
-      fields: ["descriptionText", "descriptionHtml"], originalBookVerified: false}});
+      fields: ["descriptionText", "descriptionHtml"], originalBookVerified: false,
+      ...(issue === 705 ? {textPath: "term-qa/issue-705/candidate.txt"} : {})}});
   return {spellId: id, rulebookId: book, name: (effective ?? chm).name, nameProvenanceJson, bodyProvenanceJson,
     descriptionText: body.descriptionText, descriptionHtml: body.descriptionHtml,
     sourceKey: effective?.sourceKey ?? null, action: effective ? "update" : "insert"};
@@ -38,7 +39,8 @@ function requireRows(actual: Row[], expected: Row[], label: string) {
   assert(isDeepStrictEqual(ordered(actual), ordered(expected)), label);
 }
 
-function verifyTargets(db: Database.Database, rules: Database.Database, targets: Target[], edited: Set<string>) {
+export function verifyTargets(db: Database.Database, rules: Database.Database, targets: Target[], edited: Set<string>,
+  mechanics: "regenerate" | "snapshot") {
   const {readLegacySpells} = require("../rules-content/cli") as typeof import("../rules-content/cli");
   const legacy = readLegacySpells(rules, null, targets.map(t => t.id));
   const normalized = normalizeRulesContent({rulebooks: [], ...legacy});
@@ -52,17 +54,22 @@ function verifyTargets(db: Database.Database, rules: Database.Database, targets:
     const {id, book, canonical, chm, effective} = t;
     const rulebook = rules.prepare("SELECT id AS legacyRulebookId, dnd_edition_id AS editionId, name, abbr, slug FROM dnd_rulebook WHERE id=?").get(book) as Row;
     const contentBook = db.prepare("SELECT legacyRulebookId, editionId, name, abbr, slug FROM RulebookContent WHERE legacyRulebookId=?").get(book);
-    assert(isDeepStrictEqual(rulebook, contentBook) && t.bookIdentity.abbr &&
+    assert(isDeepStrictEqual(rulebook, contentBook) && (t.bookIdentity.abbr || (t.issue === 704 && t.bookIdentity.name)) &&
       Object.entries(t.bookIdentity).every(([key, value]) => rulebook[key] === value), `book identity drift: ${id}`);
     assert(isDeepStrictEqual(rules.prepare("SELECT * FROM dnd_spell WHERE id=?").get(id), t.rules), `rules drift: ${id}`);
     assert(isDeepStrictEqual(db.prepare("SELECT * FROM SpellContent WHERE legacySpellId=?").get(id), canonical), `canonical drift: ${id}`);
     const spell = normalized.spells.find(s => s.legacySpellId === id)!;
     assert(isDeepStrictEqual({...spell, verified: Number(spell.verified)}, canonical), `rules/content mismatch: ${id}`);
-    // #726 records casting fields, but no separate mechanic rows. Regenerate
-    // all facets from verified rules, including source relationships.
+    // #795 precedes the new mechanics projection. Compare reviewed rows verbatim
+    // and bind raw fields for older #726 records without a facet snapshot.
     for (const [table, rows] of Object.entries(related)) {
       const actual = db.prepare(`SELECT * FROM ${table} WHERE spellId=?`).all(canonical.id) as Row[];
-      requireRows(actual, rows.filter(r => r.spellId === canonical.id), `${table} rules drift: ${id}`);
+      const expected = rows.filter(r => r.spellId === canonical.id);
+      if (mechanics === "snapshot" && table === "SpellMechanicFacet") {
+        const raw = ({id, spellId, mechanicType, rawText, sourceField}: Row) =>
+          ({id, spellId, mechanicType, rawText, sourceField});
+        requireRows(actual.map(raw), expected.map(raw), `mechanic source drift: ${id}`);
+      } else requireRows(actual, expected, `${table} rules drift: ${id}`);
       if (t.facets[table]) requireRows(actual, t.facets[table], `${table} review drift: ${id}`);
     }
     assert(!db.prepare("SELECT 1 FROM I18nSpellNameAlias WHERE spellId=?").get(id), `unexpected alias: ${id}`);
@@ -77,6 +84,10 @@ function verifyTargets(db: Database.Database, rules: Database.Database, targets:
 }
 
 export function authenticateCrossBook(root: string, rules: Database.Database): AcceptedOverlayInput {
+  return crossBookInput(root, rules, "regenerate");
+}
+
+function crossBookInput(root: string, rules: Database.Database, mechanics: "regenerate" | "snapshot"): AcceptedOverlayInput {
   const {targets, edits} = readAccepted(root);
   const writable = targets.filter(t => t.body);
   const prior = authenticateSaveCorrections(root, rules);
@@ -89,7 +100,7 @@ export function authenticateCrossBook(root: string, rules: Database.Database): A
     verifyTargets(db) {
       prior.verifyTargets(db);
       requireAcceptedOverlayAfterRows(db, prior);
-      verifyTargets(db, rules, targets, edited);
+      verifyTargets(db, rules, targets, edited, mechanics);
     },
     correction: {
       before: writable.map(t => t.effective),
@@ -99,6 +110,22 @@ export function authenticateCrossBook(root: string, rules: Database.Database): A
         delete previous.overlays[prior.noteKey];
         prior.correction!.verifyPriorAnnotations(db, previous);
       },
+    },
+  };
+}
+
+export function completedCrossBook(root: string, rules: Database.Database) {
+  const prior = crossBookInput(root, rules, "snapshot");
+  return {
+    verifyTargets(db: Database.Database) {
+      prior.verifyTargets(db);
+      requireAcceptedOverlayAfterRows(db, prior);
+    },
+    verifyPriorAnnotations(db: Database.Database, meta: Row) {
+      const previous = structuredClone(meta);
+      assert(isDeepStrictEqual(previous.overlays?.[prior.noteKey], prior.note), "missing completed cross-book correction");
+      delete previous.overlays[prior.noteKey];
+      prior.correction!.verifyPriorAnnotations(db, previous);
     },
   };
 }

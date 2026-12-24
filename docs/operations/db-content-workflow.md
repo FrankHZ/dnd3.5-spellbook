@@ -28,7 +28,9 @@ authority boundaries and recovery contract remain with that owner.
 
 The [cross-book corrections](cross-book-corrections.md) follow the completed
 saving corrections. This fixed owner applies only the accepted whole bodies and
-selected summaries from #730 and recovers their derived search.
+selected summaries from #730 and recovers their derived search. Its
+[version-specific successor](cross-book-corrections.md#version-specific-bodies)
+requires the completed #730 overlay and preserves all summaries.
 
 ## Source Of Truth
 
