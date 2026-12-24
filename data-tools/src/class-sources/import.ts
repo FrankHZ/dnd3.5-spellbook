@@ -4,6 +4,25 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import type Database from "better-sqlite3";
 
+export const closeoutRevision = "d21381f9074994129c3d0a6f90499bf9a378e32d";
+export const closeoutAcceptance = "https://github.com/FrankHZ/dnd3.5-spellbook/issues/781";
+
+export function readFixedInput<T>(dataRoot: string, file: string, revision: string, workingFile = file): T {
+  const committed = execFileSync("git", [
+    "-C",
+    dataRoot,
+    "show",
+    `${revision}:${file}`,
+  ]);
+  // Git's Windows checkout may use CRLF; acceptance still binds the Git text.
+  assert.equal(
+    fs.readFileSync(path.join(dataRoot, workingFile), "utf8").replace(/\r\n/g, "\n"),
+    committed.toString("utf8").replace(/\r\n/g, "\n"),
+    `Changed accepted input: ${file}`,
+  );
+  return JSON.parse(committed.toString("utf8")) as T;
+}
+
 export const previousClassSourceRevision =
   "efe2083c0f5049aabce561517f3f02b9901ba07b";
 export const acceptedClassSourceRevision =
@@ -41,6 +60,7 @@ type StoredHandoff = {
 };
 export type ClassSourceHandoff = StoredHandoff & {
   readonly previous: StoredHandoff;
+  readonly original?: StoredHandoff;
 };
 // A revision label alone cannot authorize arbitrary caller-supplied rows. Only
 // this loader can mint an immutable handoff after fixed Git/identity validation.
@@ -68,30 +88,14 @@ type SourceClass = {
   uncertainVersionKeys: string[];
 };
 
-/** Consume the fixed accepted Git handoff; dirty/stale projections grant no authority. */
-export function loadAcceptedClassSources(
-  dataRoot: string,
-  rules: Database.Database,
-): ClassSourceHandoff {
+/** Preserve the exact #632 predecessor including its original evidence encoding. */
+function loadPublisherInputs(dataRoot: string, rules: Database.Database) {
   assert(
     rules.readonly,
     "Accepted handoff validation requires readonly rules access",
   );
-  const read = <T>(file: string, revision = previousClassSourceRevision): T => {
-    const committed = execFileSync("git", [
-      "-C",
-      dataRoot,
-      "show",
-      `${revision}:${file}`,
-    ]);
-    // Git's Windows checkout may use CRLF; acceptance still binds the Git text.
-    assert.equal(
-      fs.readFileSync(path.join(dataRoot, file), "utf8").replace(/\r\n/g, "\n"),
-      committed.toString("utf8").replace(/\r\n/g, "\n"),
-      `Changed accepted input: ${file}`,
-    );
-    return JSON.parse(committed.toString("utf8")) as T;
-  };
+  const read = <T>(file: string, revision = previousClassSourceRevision) =>
+    readFixedInput<T>(dataRoot, file, revision);
   const meta = read<{
     sourceRevision: string;
     counts: { classesInvestigated: number; versionsInvestigated: number };
@@ -306,6 +310,67 @@ export function loadAcceptedClassSources(
     rows: Object.freeze(nextRows.map((row) => Object.freeze(row))),
   });
   authenticated.add(handoff);
+  return { handoff, decisions, sources };
+}
+
+export function loadAcceptedClassSources(dataRoot: string, rules: Database.Database) {
+  return loadPublisherInputs(dataRoot, rules).handoff;
+}
+
+/** #781 accepts publication identity only. Preserve both earlier evidence layers. */
+export function loadClassSourceCloseout(
+  dataRoot: string,
+  rules: Database.Database,
+): ClassSourceHandoff & { readonly previous: ClassSourceHandoff } {
+  const { handoff: previous, decisions: prior, sources: catalog } = loadPublisherInputs(dataRoot, rules);
+  const input = readFixedInput<{
+    acceptance: string;
+    baselineCommit: string;
+    evidenceCommit: string;
+    scope: string;
+    rows: { key: string; page: number; name: string; sourceIds: string[]; basis: string }[];
+  }>(dataRoot, "class-sources/issue-781/decisions.json", closeoutRevision);
+  assert.equal(input.acceptance, closeoutAcceptance);
+  assert.equal(input.baselineCommit, previous.revision);
+  assert.equal(input.evidenceCommit, classSourceEvidenceRevision);
+  assert.deepEqual(input.rows.map((row) => row.key).sort(),
+    ["109:861:975", "109:864:978", "22:462:669", "98:37:26"]);
+  const rows = previous.rows.map((row) => {
+    if (row.disposition !== "source-uncertain") return row;
+    const key = `${row.rulebookId}:${row.classId}:${row.variantId}`;
+    const decision = input.rows.find((item) => item.key === key);
+    const investigation = prior.rows.find((item) => item.key === key);
+    assert(decision && investigation?.proposedStatus === "unknown", "Missing closeout binding");
+    const old = JSON.parse(row.evidenceJson) as SourceRow;
+    assert.equal(decision.name, row.name);
+    assert.equal(decision.page, old.page);
+    assert(decision.basis.trim() && decision.sourceIds.length);
+    const sources = decision.sourceIds.map((id) => {
+      const source = catalog.find((item) => item.id === id);
+      assert(source, "Unknown closeout evidence source");
+      return source;
+    });
+    return Object.freeze({
+      ...row, disposition: "supported", relation: "class-entry",
+      evidenceJson: JSON.stringify({
+        authority: "user-accepted-publication-identity", acceptance: input.acceptance,
+        scope: input.scope, decisionRevision: closeoutRevision,
+        evidenceRevision: input.evidenceCommit, previous: old,
+        investigationRevision: previous.revision, investigation, decision, sources,
+      }),
+    });
+  });
+  const supported = rows.filter((row) => row.disposition === "supported");
+  assert.equal(supported.length, 73);
+  assert.equal(new Set(supported.map((row) => row.classId)).size, 69);
+  const handoff = Object.freeze({
+    revision: closeoutRevision, previous, original: previous.previous,
+    sourceRevision: JSON.stringify({
+      ...JSON.parse(previous.sourceRevision), userDecision: closeoutAcceptance,
+    }),
+    rows: Object.freeze(rows),
+  });
+  authenticated.add(handoff);
   return handoff;
 }
 
@@ -315,14 +380,14 @@ export function importClassSources(
   handoff: ClassSourceHandoff,
   apply = false,
 ) {
-  assert.equal(
-    handoff.revision, acceptedClassSourceRevision,
+  assert(
+    handoff.revision === acceptedClassSourceRevision || handoff.revision === closeoutRevision,
     "Unaccepted handoff revision; downgrade forbidden",
   );
   assert(
     authenticated.has(handoff), "Require the authenticated immutable handoff loader",
   );
-  const inspect = (): "empty" | "previous" | "after" => {
+  const inspect = (): "empty" | "original" | "previous" | "after" => {
     const tables = db.prepare(
       "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('ClassSourceImport','ClassSourceMapping')",
     ).all();
@@ -338,34 +403,43 @@ export function importClassSources(
       return "empty";
     }
     const revision = (imports[0] as { handoffRevision: string }).handoffRevision;
-    const expected = revision === handoff.revision ? handoff : handoff.previous;
+    const expected = [handoff, handoff.previous, handoff.original].find(
+      (candidate) => candidate?.revision === revision,
+    );
+    assert(expected, "Existing handoff metadata differs");
     assert.deepEqual(imports, [{
       id: 1, handoffRevision: expected.revision,
       sourceRevision: expected.sourceRevision, scope: classSourceScope,
     }], "Existing handoff metadata differs");
     assert.deepEqual(rows, expected.rows, "Persisted class-source state differs");
-    return expected === handoff ? "after" : "previous";
+    return expected === handoff ? "after" : expected === handoff.previous ? "previous" : "original";
   };
   const before = inspect();
   if (apply && before !== "after") {
     assert(!db.inTransaction, "Importer owns its transaction");
     db.transaction(() => {
       assert.equal(inspect(), before, "Source state changed before write");
-      if (before === "previous") {
+      const total = () => db.prepare("SELECT total_changes()").pluck().get() as number;
+      const start = total();
+      let changedRows = 0;
+      if (before !== "empty") {
+        const predecessor = handoff[before]!;
         const update = db.prepare(
           "UPDATE ClassSourceMapping SET disposition=?, relation=?, evidenceJson=? WHERE variantId=?",
         );
-        for (const row of handoff.rows) {
-          if (promotions.has(`${row.rulebookId}:${row.classId}:${row.variantId}`))
-            assert.equal(
-              update.run(row.disposition, row.relation, row.evidenceJson, row.variantId).changes,
-              1,
-            );
+        for (const [index, row] of handoff.rows.entries()) {
+          if (predecessor.rows[index]!.disposition === row.disposition) continue;
+          changedRows++;
+          assert.equal(
+            update.run(row.disposition, row.relation, row.evidenceJson, row.variantId).changes,
+            1,
+          );
         }
         db.prepare(
           "UPDATE ClassSourceImport SET handoffRevision=?, sourceRevision=? WHERE id=1",
         ).run(handoff.revision, handoff.sourceRevision);
       } else {
+        changedRows = handoff.rows.length;
         const columns =
           "variantId classId rulebookId name slug prestige listKind disposition relation evidenceJson".split(" ");
         const insert = db.prepare(
@@ -377,6 +451,8 @@ export function importClassSources(
           handoff.revision, handoff.sourceRevision, classSourceScope,
         );
       }
+      if (handoff.revision === closeoutRevision)
+        assert.equal(total() - start, changedRows + 1, "Unexpected mapping side effects");
       assert.equal(inspect(), "after");
     }).immediate();
     return { state: "after", changed: true, wouldChange: false, rows: handoff.rows.length };

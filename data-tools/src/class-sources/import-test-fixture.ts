@@ -5,9 +5,10 @@ import path from "node:path";
 import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import Database from "better-sqlite3";
-import { previousClassSourceRevision, acceptedClassSourceRevision, classSourceEvidenceRevision,
+import { closeoutAcceptance, closeoutRevision, previousClassSourceRevision, acceptedClassSourceRevision, classSourceEvidenceRevision,
   classSourceScope, type ClassSourceHandoff } from "./import";
 import { loadAcceptedClassSources, importClassSources } from "./import";
+import { seedArdent } from "./ardent-test-fixture";
 import { repoRoot } from "../shared/env";
 
 type FixtureSource = {
@@ -80,6 +81,23 @@ export function createClassSourceFixture(root: string) {
     ...targets.map(([, , id]) => ({ id: `source-${id}`, type: "synthetic-external-publisher",
       locators: [{ id: `entry-${id}` }], limitations: "Synthetic; no private text" })),
   ]);
+  save(closeoutRevision, "class-sources/issue-781/decisions.json", {
+    acceptance: closeoutAcceptance, baselineCommit: acceptedClassSourceRevision,
+    evidenceCommit: classSourceEvidenceRevision, scope: "Synthetic publication identity only",
+    rows: decisions.filter((row) => row.proposedStatus === "unknown").map((row) => ({
+      key: row.key, name: row.className, page: row.page,
+      sourceIds: [`source-${row.id}`], basis: "Synthetic context",
+    })),
+  });
+  save(closeoutRevision, "rules-patches/pending/issue-781/ardent.json", {
+    acceptance: closeoutAcceptance, operation: "remove-isolated-class-entry",
+    spell: { id: 2378, name: "Fixture Pulse", slug: "fixture-pulse", page: 1,
+      bookId: 6, bookName: "Fixture Book", editionId: 1, edition: "DnD 3.5" },
+    target: { id: 4548, classId: 21, level: 4, name: "Ardent", slug: "ardent", prestige: 0 },
+    preserve: Array.from({ length: 8 }, (_, i) => ({
+      id: 5000 + i, classId: 2000 + i, level: 4, name: `Owner ${i}`, slug: `owner-${i}`, prestige: 0,
+    })),
+  });
   const rulesPath = path.join(root, "rules.sqlite");
   const rules = new Database(rulesPath);
   rules.exec(`CREATE TABLE dnd_dndedition(id INTEGER PRIMARY KEY, system TEXT);
@@ -128,10 +146,10 @@ export function seedPreviousClassSources(db: Database.Database, handoff: ClassSo
 // it outside the API runtime/package boundary and its generated output.
 if (require.main === module) {
   const [root, contentFile, action] = process.argv.slice(2);
-  assert(root && contentFile && ["prepare", "upgrade"].includes(action!));
+  assert(root && contentFile && ["prepare", "upgrade", "prepare-closeout"].includes(action!));
   assert(path.basename(path.dirname(contentFile)).startsWith("spellbook-api-test-"));
   assert(path.resolve(path.dirname(root)) === path.resolve(path.dirname(contentFile)));
-  const fixture = action === "prepare" ? createClassSourceFixture(root) : undefined;
+  const fixture = action !== "upgrade" ? createClassSourceFixture(root) : undefined;
   if (!fixture) require(path.join(root, "git-fixture.cjs"));
   const rules = new Database(path.join(root, "rules.sqlite"), { readonly: true });
   const content = new Database(contentFile, { fileMustExist: true });
@@ -139,11 +157,17 @@ if (require.main === module) {
     const handoff = fixture
       ? fixture.withGit(() => loadAcceptedClassSources(root, rules))
       : loadAcceptedClassSources(root, rules);
-    if (action === "prepare") {
+    if (action !== "upgrade") {
       content.exec(fs.readFileSync(path.join(repoRoot(),
         "server/db/content/migrations/20261008200000_add_class_source_mapping/migration.sql"), "utf8"));
-      seedPreviousClassSources(content, handoff);
-      console.log(JSON.stringify({ revision: handoff.previous.revision }));
+      if (action === "prepare-closeout") {
+        const apiRules = new Database(path.join(path.dirname(contentFile), "rules-test.sqlite"), { fileMustExist: true });
+        try {
+          seedArdent(apiRules, content);
+          importClassSources(content, handoff, true);
+        } finally { apiRules.close(); }
+      } else seedPreviousClassSources(content, handoff);
+      console.log(JSON.stringify({ revision: action === "prepare" ? handoff.previous.revision : handoff.revision }));
     } else console.log(JSON.stringify({ revision: handoff.revision, ...importClassSources(content, handoff, true) }));
   } finally { rules.close(); content.close(); }
 }
