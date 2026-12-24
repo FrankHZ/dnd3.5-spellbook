@@ -33,7 +33,8 @@ npm run ci:portable
 npm run -w data-tools test:portable
 ```
 
-`npm run ci:portable` is the clean-checkout subset used by GitHub Actions. It
+Both root validation commands run `npm run i18n:check` first.
+GitHub Actions uses `npm run ci:portable` for a clean checkout. It
 builds the server, imports the compiled app entry point, and then runs backend
 API tests against synthetic disposable SQLite fixtures, so it does not read
 ignored local runtime databases.
@@ -60,11 +61,7 @@ npm run build:contracts
 npm run check:contracts
 npm run typecheck:data-tools
 npm run test:data-tools
-npm run build:data-tools
-npm run check:data-tools-review
-npm run typecheck:review-console
-npm run test:review-console
-npm run build:review-console
+npm run check:review-console
 npm run test:server
 npm run test:web
 npm run typecheck:web
@@ -173,10 +170,10 @@ Root `npm run test:data-tools` delegates to this
 command. It must remain independent of ignored CHM/raw source data, the nested
 `data/` repo, and SQLite databases.
 
-The private review-console portable gate builds the public data-tools package
+`npm run check:review-console` builds the public data-tools package
 entry, proves that `data-tools/phb-review` resolves from a clean workspace,
 rejects deep `data-tools/src/**` and browser runtime imports, and exercises the
-loopback API with a fake service/PDF:
+loopback API with a fake service/PDF. To run individual checks separately:
 
 ```bash
 npm run typecheck:review-console

@@ -17,10 +17,15 @@ npm run verify
 npm run ci:portable
 ```
 
-`npm run verify` is the local broad validation command. `npm run ci:portable` is
-the clean-checkout CI subset and includes backend API tests against disposable
-fixtures. Local development should normally start with targeted checks; PR CI is
-the full portable merge gate.
+`npm run verify` is the broad local check. `npm run ci:portable` also generates
+Prisma clients, builds and smoke-tests the server, and builds the web app.
+Both start with [UI locale validation](../i18n.md#changing-ui-copy) and use
+disposable backend API fixtures. Start local development with targeted checks.
+
+Both commands call `npm run check:review-console`. It builds `data-tools` once,
+checks the public `data-tools/phb-review` export, then runs the console typecheck,
+one Vite build and Vitest. Standalone `typecheck:review-console` and
+`test:review-console` still prepare their own runtime.
 
 Local data acceptance remains explicit:
 
@@ -36,8 +41,14 @@ The CI workflow lives at:
 
 - `.github/workflows/ci.yml`
 
-It runs on pull requests and pushes to `main`, installs dependencies with
-`npm ci`, and runs `npm run ci:portable`.
+The `Portable validation` job runs on pull requests and pushes to `main`. It
+installs dependencies with `npm ci`, runs the synthetic Python PDF and domain
+tests, then runs `npm run ci:portable`. Pin each action to its full upstream
+commit SHA and keep the release tag in the adjacent comment.
+
+[Dependabot](../../.github/dependabot.yml) checks the npm workspaces and GitHub
+Actions weekly. It groups npm minor and patch version updates together and
+groups action updates separately. npm major versions remain individual updates.
 
 Treat `main` as remote-managed. Normal changes should be pushed as feature
 branches, reviewed through PRs, and merged by the remote provider after CI.
