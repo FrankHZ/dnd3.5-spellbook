@@ -37,13 +37,31 @@
    pass. Recheck head, base and overlapping PRs before merge. A changed head
    needs fresh review and remote CI. Reassess integration and refresh affected
    evidence if the base moves.
-6. **Close out.** Main-gate reports acceptance and coordinates authorized
-   remote merge and issue closure. Before merging check [Cloudflare build
-   watch paths](operations/deployment.md#cloudflare-workers-build), including
-   shared inputs such as the root lockfile. If merging can auto-publish the
-   frontend, verify existing authorization covers that effect. Verify
-   release status separately. Backend deployment and DB writes each require explicit scope
-   and authorization.
+6. **Close out.** Main-gate follows [authorized merge](#authorized-merge)
+   and reports acceptance and the merge outcome.
+
+## Authorized Merge
+
+"Merge if it passes" grants conditional merge authorization for the agreed
+scope. After independent acceptance and successful required remote CI, merge
+each eligible PR in dependency order as it clears its gates. Reuse that
+authorization without asking again or holding eligible PRs for a batch. Wait when
+authorization is missing, the user requested a pause, or reserved visual
+acceptance is still pending.
+
+If CI is the only remaining gate, use auto-merge only when the mechanism can
+enforce the reviewed head, dependency order and all merge conditions, including
+re-review after a new push and integration checks when the base changes.
+Otherwise, monitor CI and merge after rechecking the head, base and dependencies.
+After each merge, verify the result and the updated remote main. Confirm the
+owning issue closes when its acceptance criteria are met. Use the resulting
+main revision for the next dependent PR's integration checks.
+
+Before merging, check [Cloudflare build watch
+paths](operations/deployment.md#cloudflare-workers-build), including shared
+inputs such as the root lockfile. If merging can auto-publish the frontend,
+verify authorization covers that effect. Verify release status separately.
+Backend deployment and DB writes each require explicit scope and authorization.
 
 ## Model And Reasoning Selection
 
@@ -119,10 +137,12 @@ can live in secondary settings while search remains immediately accessible.
 Run the affected flow in a local browser. Inspect desktop and mobile screenshots
 with realistic content, English and Chinese labels and relevant states such as
 empty results or retained selections. Check hierarchy, wrapping, keyboard focus
-and reachability. Adjust within scope and recheck the result. Return the design
-reason, tested viewports and states, remaining gaps and a reproducible preview.
-Main-gate checks the result against the goal. If the user reserved visual
-acceptance, keep the preview available and wait for that decision before merge.
+and reachability. For flows affected by asynchronous requests or refreshes,
+follow the [asynchronous interaction checks](../.agents/skills/ui-review/SKILL.md#asynchronous-interactions).
+Adjust within scope and recheck the result. Return the design reason, tested
+viewports and states, remaining gaps and a reproducible preview. Main-gate
+checks the result against the goal. If the user reserved visual acceptance,
+keep the preview available and wait for that decision before merge.
 
 ## Task Size And Slices
 
