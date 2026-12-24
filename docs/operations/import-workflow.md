@@ -444,27 +444,39 @@ The original `rules:content:import` command retains its replacement/dry-run beha
 
 ## Domain Definitions
 
-The importer combines the [first definitions](https://github.com/FrankHZ/dnd3.5-spellbook/issues/783#issuecomment-8040847480),
-[additional identities](https://github.com/FrankHZ/dnd3.5-spellbook/issues/802#issuecomment-8046652856),
-and [approved additional books](https://github.com/FrankHZ/dnd3.5-spellbook/issues/804#issuecomment-8046744263).
-Each decision covers only the approved book and domain pairs at its fixed
-Git revision. Files retain candidate status. One domain can occur in several
-books with different powers. Coverage remains partial. Spell grants, spell
-publication, special lists and book 106 cannot supply definitions.
+The importer accepts the following fixed decisions in order. Each covers
+only the approved book and domain pairs at that revision. The files retain
+candidate status.
+
+- The [first definitions](https://github.com/FrankHZ/dnd3.5-spellbook/issues/783#issuecomment-8040847480)
+  supply 97 pairs.
+- [Additional identities](https://github.com/FrankHZ/dnd3.5-spellbook/issues/802#issuecomment-8046652856)
+  and [additional books](https://github.com/FrankHZ/dnd3.5-spellbook/issues/804#issuecomment-8046744263)
+  bring the second batch to 146 cumulative pairs.
+- [Cross-edition definitions](https://github.com/FrankHZ/dnd3.5-spellbook/issues/806#issuecomment-8047231766),
+  [Eberron definitions](https://github.com/FrankHZ/dnd3.5-spellbook/issues/807#issuecomment-8047206854)
+  and [additional variants](https://github.com/FrankHZ/dnd3.5-spellbook/issues/808#issuecomment-8047244795)
+  contribute 10, 7 and 5 pairs respectively. The target covers 134 identities
+  in 22 books, with 168 distinct pairs.
+
+One domain can have different powers or lists in different books. Coverage
+remains partial. Spell grants, spell publication, special lists and book 106
+cannot supply definitions. The import leaves grants and browse filters unchanged.
 
 Resolve DB paths from the checkout root. `DATA_REPO_PATH` must select one
-private checkout with the pinned Git objects and matching candidate files
-for each issue. The importer verifies 3.5 book and domain identities against
-rules and normalized content. It rejects duplicate pairs. The combined
-marker stores the #783, #802 and #804 revisions in that order joined with
-`+` and the total pair count.
+private checkout with all six pinned Git objects and matching candidate files.
+The importer verifies 3.5 book and domain identities against rules and
+normalized content. It rejects duplicate pairs. The marker stores the #783,
+#802, #804, #806, #807 and #808 revisions in that order joined with `+` and
+the total pair count.
 
-For private evidence replay, use idle, sidecar-free databases. Run each
-private `replay.py` with absolute paths. The #783 script takes the DB
-directory. The #802 script takes the source root then the DB directory and
-requires the first batch still installed. The #804 script takes the DB
-directory then the source root. The additional checks use secondary
-definition pages and retain list discrepancies without repairing grants.
+For private evidence replay use idle, sidecar-free databases with the
+first batch installed. Run each private `replay.py` with absolute paths.
+#783 takes the DB directory. #802 takes the source root then the DB directory.
+#804 and #806 take the DB directory then the source root. #807 and #808
+take the DB directory with `DATA_REPO_PATH` set to the full source root.
+Offline replay does not verify external references. Retain list discrepancies
+without repairing grants.
 
 ```powershell
 npm run -w data-tools domain-sources:import -- --rules-db <rules-file> --content-db <content-file>
@@ -481,12 +493,16 @@ The importer checks the state again inside its immediate transaction.
 
 - `unmigrated` requires the migration before applying.
 - `empty` installs the full set and marker.
-- `previous` requires the exact first marker and all 97 original pairs.
-  Applying appends only the new pairs and updates the marker atomically.
+- `previous` requires the exact #783 marker and all 97 original pairs.
+  Applying appends 71 pairs.
+- `second` requires the exact #783+#802+#804 marker and all 146 corresponding
+  pairs. Applying appends 22 pairs.
 - `installed` verifies every pair and the marker. Repeating writes nothing.
 
-Partial, changed or foreign states require investigation. Unexpected extra
-writes or a failed final comparison roll back the transaction.
+Each upgrade updates the marker and appends the missing batch or batches in
+one transaction. Investigate mixed revisions, partial mappings and same-size
+drift before retrying. Unexpected writes or a failed final comparison roll
+back the transaction.
 Verify `installed` with a fresh check and inspect
 [publication statistics](../modules/server.md). To roll back, reactivate
 the previous verified artifact under the same operational controls.
