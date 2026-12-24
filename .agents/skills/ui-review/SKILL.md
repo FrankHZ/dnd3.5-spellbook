@@ -45,7 +45,7 @@ Follow [UI review](../../../docs/feature-workflow.md#ui-review) and the
 
 For the affected flow, delay independent browser requests one at a time and in
 relevant combinations. Observe the page while requests are pending and as they
-settle. Cover applicable states:
+settle. Run the checks that apply to the affected flow.
 
 - On cold start, check loading, empty and error states. On refresh of the
   same entity, keep usable content, selections and focus in place. Check for
@@ -54,12 +54,16 @@ settle. Cover applicable states:
   or stays tied to its original entity and that a late response cannot populate
   the new entity's view.
 - Exercise incremental edits during refresh, including repeated actions where
-  supported. For deletion, check that a refetch cannot restore the removed row,
-  that the remaining list stays mounted and that focus lands somewhere usable.
+  supported. Inspect network requests to verify that deletion reuses still-valid
+  row data and that incremental loading fetches only missing data. Check that a
+  refetch cannot restore the removed row, that the remaining list stays mounted
+  and that focus lands somewhere usable.
 - Fail one request while others succeed. Check that the error and retry match
-  the failed operation and that usable content remains available. Where the
-  flow supports copying, verify the copied output against the intended data
-  while related requests are pending or failed.
+  the failed operation and that usable content remains available. For actions
+  that require complete data, such as copying a full list, check for clear
+  feedback when data is missing or a request fails. Any partial output must be
+  explicitly identified. Verify that the action is available and produces the
+  expected complete result once the missing data loads.
 
 Record the delayed or failed requests, order, actions and expected outcomes
 using synthetic fixtures. Add a focused browser regression when existing
