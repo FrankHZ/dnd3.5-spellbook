@@ -222,6 +222,38 @@ document counts; live rebuild replaces only derived `SpellSearchDocument` and
 normalized consistency and artifact provenance. Restart an API after swapping
 DB files before using cached endpoints as evidence.
 
+### Fixed mechanic projection
+
+For #792's first batch on annotated content, use the dedicated step from the
+repository root after the source and text owners finish their checks. Stop all
+writers and retain a paired backup. Verify the compatible detail API on every
+instance before activating the data. Run the check on the exact pair.
+
+```sh
+npm run -w data-tools rules:content:mechanics -- --rules-db <absolute-rules-file> --content-db <absolute-content-file>
+```
+
+The check opens both files read-only. It requires the committed #473 full
+artifact and matching working bytes in the configured private repository,
+the historical build and six prior annotations through #730, and the #785
+generator sources at their accepted revision. Both Git histories must contain
+the pinned objects. The step regenerates all spell projections from rules,
+checks every stored normalized row and review issue, and accepts only the
+exact old or new set with current search. The isolated Ardent entry must be
+consistently present or absent. Publication and text owners remain responsible
+for accepting their own changes and any additional annotations.
+
+Only after separate authorization append `--apply` to the same command.
+Rules stay read-only. Content requires DELETE journaling and FULL or stronger
+synchronization. One immediate transaction changes only the accepted facets,
+resolved review issues, active `issueCount` and derived FTS. The build's source
+fingerprint, original totals, importer and annotation JSON stay historical.
+Keep the command's parser and predecessor revisions with the acceptance record.
+Repeat the check for `after` and verify detail, filters and search before
+release. An exact repeat makes no writes. A failed transaction rolls back,
+so investigate any mismatch before retrying. Restore the paired backup before
+reverting a compatible API.
+
 ### Fixed Content Sequence
 
 For a prepared and accepted rules/manifest/generation handoff, `content:sequence`

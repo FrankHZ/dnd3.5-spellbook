@@ -28,6 +28,7 @@ const files = [
   "src/dice-intake/source-punctuation-portable-tests.ts",
   "src/dice-intake/source-clarifications-portable-tests.ts",
   "src/dice-intake/domain-summary-upgrade-portable-tests.ts",
+  "src/rules-content/mechanic-projection-tests.ts",
   "src/rules-content/artifact-tests.ts",
   "src/short-desc/en-summaries-write-safety-tests.ts",
   "src/short-desc/normalize-portable-tests.ts",
