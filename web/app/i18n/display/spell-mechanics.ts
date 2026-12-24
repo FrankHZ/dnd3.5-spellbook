@@ -19,6 +19,36 @@ type DisplayOptions = {
   t: SpellMechanicDisplayTranslator;
 };
 
+// A filter category alone cannot distinguish compound ranges or target conditions.
+const DISPLAY_PHRASES: Partial<
+  Record<SpellMechanicField, Map<string, string>>
+> = {
+  target: new Map([
+    ["You", "you"],
+    ["One creature", "one-creature"],
+    ["Creature touched", "creature-touched"],
+    ["One living creature", "one-living-creature"],
+    ["Living creature touched", "living-creature-touched"],
+    ["Weapon touched", "weapon-touched"],
+    ["Caster", "caster"],
+  ]),
+  effect: new Map([
+    ["Ray", "ray"],
+    ["Magical sensor", "magical-sensor"],
+    ["One summoned creature", "one-summoned-creature"],
+  ]),
+  area: new Map([
+    ["Cone", "cone"],
+    ["Cone-shaped burst", "cone-shaped-burst"],
+    ["Cone-shaped emanation", "cone-shaped-emanation"],
+  ]),
+  range: new Map([
+    ["Melee attack", "melee-attack"],
+    ["Personal or touch", "personal-or-touch"],
+    ["Personal and touch", "personal-and-touch"],
+  ]),
+};
+
 const ACTION_CATEGORIES = new Set([
   "immediate_action",
   "swift_action",
@@ -126,6 +156,9 @@ function formatRange(
   facet: SpellMechanicDetailFacet,
   t: SpellMechanicDisplayTranslator,
 ) {
+  if (facet.category === "personal" && facet.normalizedText !== "Personal") {
+    return null;
+  }
   if (SIMPLE_RANGE_CATEGORIES.has(facet.category)) {
     return translate(t, `ranges.${keySegment(facet.category)}`, facet.category);
   }
@@ -250,6 +283,17 @@ export function getSpellMechanicDisplayValue({
   }
   if (!language.toLowerCase().startsWith("zh")) {
     return facet.normalizedText;
+  }
+  if (facet.normalizedText === "See text") {
+    return translate(t, "phrases.see-text", raw ?? facet.normalizedText);
+  }
+  const phrase = DISPLAY_PHRASES[field]?.get(facet.normalizedText);
+  if (phrase) {
+    return translate(
+      t,
+      `phrases.${field}.${phrase}`,
+      raw ?? facet.normalizedText,
+    );
   }
   return formatChineseCompleteValue(field, facet, t) ?? raw;
 }

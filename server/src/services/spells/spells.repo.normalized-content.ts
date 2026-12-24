@@ -736,6 +736,15 @@ function buildMechanicDetailMetadata(
     if (facet.mechanicType === "casting_time") {
       metadata.castingTime = detail;
     } else if (facet.mechanicType === "range") {
+      // Older clients render every complete "personal" range as self only.
+      // Distinguish these in detail without changing the stored filter bucket.
+      if (detail.displayCoverage === "complete" && detail.category === "personal") {
+        if (detail.normalizedText === "Personal or touch") {
+          detail.category = "personal_or_touch";
+        } else if (detail.normalizedText === "Personal and touch") {
+          detail.category = "personal_and_touch";
+        }
+      }
       metadata.range = detail;
     } else if (facet.mechanicType === "target") {
       metadata.target = detail;

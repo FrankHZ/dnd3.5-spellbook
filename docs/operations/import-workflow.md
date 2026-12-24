@@ -198,6 +198,20 @@ display coverage. `None`/`No` saves with `harmless` or `object` qualifiers retai
 their no-save category and flags, and spaces around a timed duration's `/level`
 separator do not change its per-level meaning. Complete projection still requires consuming
 the entire value; appended conditions keep raw fallback.
+
+The normalizer accepts field-specific whole phrases, standalone `See text` and
+integer `min.` durations with optional `/level` and `(D)`. Existing v9 artifacts
+remain readable. Check the generator commit and actual facet differences to
+identify a new projection, since the v9 identifier alone cannot distinguish it.
+Before separately authorized activation, compare the accepted predecessor and
+fresh full candidate, including changed review issues, filter membership and
+retained annotations. Follow the content sequence and search checks below.
+Deploy and verify the [detail API](../modules/server.md) on all instances
+before activating new facets. Its distinct compound range categories preserve
+the full raw fallback even in already-open older clients. An older API paired
+with new facets can still shorten these ranges in older clients. Restore the
+previous content snapshot before reverting the API.
+
 `npm run -w data-tools rules:content:review` inventories these
 facets read-only; `detail_only` output must not be promoted into public filters.
 
