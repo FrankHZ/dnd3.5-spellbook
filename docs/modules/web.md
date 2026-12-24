@@ -103,6 +103,56 @@ npm run i18n:check
 For broad layout or visual changes, combine these checks with a browser smoke
 test of the affected pages.
 
+### Frontend static checks
+
+Run `npm run check:static` from the repository root after `npm ci`.
+[Biome](../../biome.json) checks TS and TSX under `web/app` and
+`review-console/src` separately so an empty match in either fails.
+It rejects conditional Hook calls, unused imports and unused variables.
+It leaves formatting and dependency arrays alone. Review effect dependencies
+manually, including triggers such as clearing search errors on language changes.
+
+### Standalone browser smoke
+
+On pull requests and pushes to `main`, the GitHub Application job installs
+the Chromium headless shell and Linux dependencies with the Playwright CLI
+from `npm ci` after `npm run ci:app`. It runs the suite against that build.
+A failed install or test fails Application and therefore Portable validation.
+
+Local `ci:app`, `ci:portable` and `verify` omit the browser steps. To replay
+after a successful `ci:app` or `ci:portable`, skip both build commands below.
+For a standalone run after workspace installation, use the repository root with
+`VITE_API_BASE_URL` unset. Install the Chromium headless shell once per
+Playwright version. On a clean Linux runner use
+`npx playwright install --with-deps chromium --only-shell` for system libraries.
+
+```bash
+npx playwright install chromium --only-shell
+npm run build:contracts
+npm run build -w web
+npm run test:browser -w web
+```
+
+Rebuild after changing app code or assets. To keep the browser binary in the
+checkout, set `PLAYWRIGHT_BROWSERS_PATH=0` for both install and test
+(`$env:PLAYWRIGHT_BROWSERS_PATH='0'` in PowerShell). Reinstall after a clean
+dependency install in that mode.
+
+The [suite](../../web/browser/smoke.spec.ts) checks English desktop and
+Chinese 390px touch interactions in Chromium, including filters, table
+semantics, mechanic notes, publication selection and class previews, prepared
+slots, keyboard navigation and cross-tab updates. Each case gets fresh storage.
+[Request interception](../../web/browser/fixtures.ts) serves the built SPA
+from `web/build/client` and synthetic API responses. Unexpected network
+requests and uncaught page errors fail the case. No server or database is
+needed. Keep device and visual review for layouts outside these assertions.
+
+Allow about four seconds locally for one worker, excluding install and build.
+Use `npm run test:browser -w web -- --grep "390px" --trace on` to isolate
+touch failures or `--repeat-each=3` to check stability. Inspect the reported
+assertion and any local trace under `web/node_modules/.cache/browser-smoke`
+before the next run replaces the output. Keep traces private.
+
 ## Related Docs
 
 - [../features.md](../features.md)
