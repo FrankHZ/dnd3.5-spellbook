@@ -9,9 +9,11 @@ in the [documentation index](docs/README.md).
 Keep live decisions in the issue.
 
 - Main-gate opens the issue and follows the [feature workflow](docs/feature-workflow.md)
-  for dispatch, recovery, independent review and authorized closeout. Use a
-  permitted internal subagent for small tickets and a user-visible independent
-  chat for medium/large work by default. Apply [task sizing](docs/feature-workflow.md#task-size-and-slices)
+  for dispatch, recovery and independent review. Main-gate
+  [merges eligible PRs by default](docs/feature-workflow.md#authorized-merge).
+  Use a permitted internal subagent for small tickets and a user-visible
+  independent chat for medium/large work by default. Apply
+  [task sizing](docs/feature-workflow.md#task-size-and-slices)
   before dispatch. Report unavailable routes and preserve reviewer independence.
 - Independent chat creation and cross-chat messaging require explicit user
   authorization and runtime support. Follow the
