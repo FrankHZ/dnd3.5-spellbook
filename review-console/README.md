@@ -21,7 +21,11 @@ commands defined in [package.json](./package.json):
 | Explicit read-only real-data smoke | `npm run smoke:local` |
 
 Launch, typecheck, and test scripts build the `data-tools/phb-review` public
-entry before consuming it. The real-data smoke requires the configured data repo
+entry before consuming it. From the repository root, `npm run check:review-console`
+builds and checks that entry once for both `:prepared` scripts. The test step
+builds the browser shell before running Vitest.
+
+The real-data smoke requires the configured data repo
 and pinned PHB sources; it checks token handoff, layout detail, PDF byte ranges,
 and either current English detail or the expected `stale-queue` response. It
 never submits a decision. Documentation-only edits need link, command, and

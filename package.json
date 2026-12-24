@@ -16,6 +16,7 @@
     "build:review-console": "npm run -w phb-review-console build",
     "check:contracts": "node --input-type=module -e \"await import('@dnd/contracts')\"",
     "check:data-tools-review": "node --input-type=module -e \"const m = await import('data-tools/phb-review'); if (typeof m.createPhbReviewService !== 'function') process.exit(1)\"",
+    "check:review-console": "npm run build:data-tools && npm run check:data-tools-review && npm run -w phb-review-console typecheck:prepared && npm run -w phb-review-console test:prepared",
     "build:server": "npm run -w server build",
     "build:web": "npm run -w web build",
     "typecheck:data-tools": "npm run -w data-tools typecheck",
@@ -25,13 +26,13 @@
     "test:server": "npm run -w server test -- --run",
     "test:web": "npm run -w web test -- --run",
     "typecheck:web": "npm run -w web typecheck",
-    "ci:portable": "npm run test:release-metadata && npm run test:deployment-scripts && npm run build:contracts && npm run check:contracts && npm run -w server db:generate && npm run build:server && npm run -w server check:runtime && npm run test:server && npm run typecheck:data-tools && npm run test:data-tools && npm run build:data-tools && npm run check:data-tools-review && npm run typecheck:review-console && npm run test:review-console && npm run build:review-console && npm run test:web && npm run typecheck:web && npm run -w web build",
+    "ci:portable": "npm run i18n:check && npm run test:release-metadata && npm run test:deployment-scripts && npm run build:contracts && npm run check:contracts && npm run -w server db:generate && npm run build:server && npm run -w server check:runtime && npm run test:server && npm run typecheck:data-tools && npm run test:data-tools && npm run check:review-console && npm run test:web && npm run typecheck:web && npm run -w web build",
     "i18n:sync": "npm run -w web i18n:sync",
     "i18n:check": "npm run -w web i18n:check",
     "i18n:diff": "npm run -w web i18n:diff",
     "test:deployment-scripts": "node --test scripts/deployment-scripts.test.mjs",
     "test:release-metadata": "node --test scripts/release-metadata.test.mjs",
-    "verify": "npm run test:release-metadata && npm run test:deployment-scripts && npm run build:contracts && npm run check:contracts && npm run typecheck:data-tools && npm run test:data-tools && npm run build:data-tools && npm run check:data-tools-review && npm run typecheck:review-console && npm run test:review-console && npm run build:review-console && npm run test:server && npm run test:web && npm run typecheck:web"
+    "verify": "npm run i18n:check && npm run test:release-metadata && npm run test:deployment-scripts && npm run build:contracts && npm run check:contracts && npm run typecheck:data-tools && npm run test:data-tools && npm run check:review-console && npm run test:server && npm run test:web && npm run typecheck:web"
   },
   "engines": {
     "node": "^24.22.1"
