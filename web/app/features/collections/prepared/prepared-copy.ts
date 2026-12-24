@@ -1,6 +1,10 @@
 import type { SpellItemView } from "@dnd/contracts";
 import type { PreparedEntry } from "~/storage/collections.type";
-import { getEffectivePreparedLevel } from "./prepared-derivation";
+import {
+  getEffectivePreparedLevel,
+  isStandardPreparedLevel,
+  type PreparedColumns,
+} from "./prepared-derivation";
 import { summarizePreparedEntry } from "./prepared-entry-summary";
 
 type DetailedCopyRow = {
@@ -69,24 +73,23 @@ export function buildSimplePreparedTsv({
   byId,
   getVisibleName,
 }: {
-  columns: PreparedEntry[][];
+  columns: PreparedColumns;
   byId: Map<number, SpellItemView>;
   getVisibleName: (spell: SpellItemView) => string;
 }): string {
-  const header = Array.from(
-    { length: 10 },
-    (_, level) => `Level ${level}`,
+  const header = Array.from(columns.keys(), (level) =>
+    isStandardPreparedLevel(level) ? `Level ${level}` : `Level ${level} (out of range)`,
   );
-  const maxRows = columns.reduce(
-    (max, col) => Math.max(max, col?.length ?? 0),
-    0,
-  );
+  let maxRows = 0;
+  for (const column of columns.values()) {
+    maxRows = Math.max(maxRows, column.length);
+  }
 
   const lines: string[][] = [header];
   for (let row = 0; row < maxRows; row++) {
     const rowCells: string[] = [];
-    for (let level = 0; level < 10; level++) {
-      const entry = columns[level]?.[row];
+    for (const column of columns.values()) {
+      const entry = column[row];
       if (!entry) {
         rowCells.push("");
         continue;

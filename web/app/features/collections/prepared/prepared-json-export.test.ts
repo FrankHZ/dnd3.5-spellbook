@@ -88,6 +88,26 @@ describe("prepared collection JSON", () => {
     });
   });
 
+  it("exports the original entries even when their levels exceed nine", () => {
+    const book: PreparedBook = {
+      id: "prep",
+      kind: "prepared",
+      name: "Prepared",
+      entries: [
+        { entryId: "a", spellId: 1, state: "ok", levelOverride: 12 },
+        {
+          entryId: "b",
+          spellId: 1,
+          state: "used",
+          metamagic: [{ key: "custom", levelAdj: 10 }],
+        },
+      ],
+      selectedClassIds: [],
+      selectedDomainIds: [],
+    };
+    expect(buildPreparedCollectionExport(book).preparedEntries).toEqual(book.entries);
+  });
+
   it("builds stable export payloads from normalized prepared books", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-05-16T12:34:56.000Z"));
