@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { PreparedEntry } from "~/storage/collections.type";
+import { formatLevelAdjustment } from "./prepared-entry-summary";
 import {
   Dialog,
   DialogContent,
@@ -45,8 +46,41 @@ function parseNonNegativeInt(input: string): number | undefined {
   if (input.trim() === "") return undefined;
   const value = Number(input);
   if (!Number.isInteger(value)) return undefined;
-  if (value < 0) return 0;
+  if (value < 0) return undefined;
   return value;
+}
+
+type EditableFields = Pick<
+  PreparedEntry,
+  "displayNameOverride" | "notes" | "levelOverride" | "metamagic"
+>;
+
+export function getPreparedEntryChanges(
+  opened: EditableFields,
+  draft: EditableFields,
+): EditableFields {
+  const patch: EditableFields = {};
+  for (const key of ["displayNameOverride", "notes"] as const) {
+    const value = normalizeOptionalText(draft[key] ?? "");
+    if (value !== normalizeOptionalText(opened[key] ?? "")) patch[key] = value;
+  }
+  if (draft.levelOverride !== opened.levelOverride) {
+    patch.levelOverride = draft.levelOverride;
+  }
+
+  const previous = opened.metamagic ?? [];
+  const next = draft.metamagic ?? [];
+  if (
+    previous.length !== next.length ||
+    next.some((tag, i) =>
+      tag.key !== previous[i].key ||
+      tag.name !== previous[i].name ||
+      tag.levelAdj !== previous[i].levelAdj
+    )
+  ) {
+    patch.metamagic = next.length ? next : undefined;
+  }
+  return patch;
 }
 
 function buildCustomMetamagicKey(
@@ -77,6 +111,8 @@ export function PreparedEntryEditDialog({
 }) {
   const { t } = useTranslation("collections");
   const { t: tMeta } = useTranslation("metamagic");
+  // The live entry may change in another tab while this draft is open.
+  const openedEntry = useRef(entry);
   const [open, setOpen] = useState(false);
   const [draftDisplayName, setDraftDisplayName] = useState(
     entry.displayNameOverride ?? "",
@@ -85,6 +121,8 @@ export function PreparedEntryEditDialog({
   const [draftMetamagic, setDraftMetamagic] = useState<MetamagicTag[]>(
     entry.metamagic ?? [],
   );
+  const overrideInput = useRef<HTMLInputElement>(null);
+  const adjustmentInput = useRef<HTMLInputElement>(null);
   const [draftLevelOverride, setDraftLevelOverride] = useState(
     entry.levelOverride == null ? "" : String(entry.levelOverride),
   );
@@ -92,6 +130,7 @@ export function PreparedEntryEditDialog({
   const [customMetaLevelAdj, setCustomMetaLevelAdj] = useState("");
 
   const openDialog = () => {
+    openedEntry.current = entry;
     setDraftDisplayName(entry.displayNameOverride ?? "");
     setDraftNotes(entry.notes ?? "");
     setDraftMetamagic(entry.metamagic ?? []);
@@ -118,7 +157,7 @@ export function PreparedEntryEditDialog({
     return draftMetamagic
       .map((m) => {
         const name = m.name?.trim() || tMeta(m.key, { defaultValue: m.key });
-        if (typeof m.levelAdj === "number") return `${name} (+${m.levelAdj})`;
+        if (typeof m.levelAdj === "number") return `${name} (${formatLevelAdjustment(m.levelAdj)})`;
         return name;
       })
       .join(", ");
@@ -135,6 +174,7 @@ export function PreparedEntryEditDialog({
   const addCustomMetamagic = () => {
     const name = customMetaName.trim();
     if (!name) return;
+    if (!adjustmentInput.current?.reportValidity()) return;
     const levelAdj = parseNonNegativeInt(customMetaLevelAdj);
     const key = buildCustomMetamagicKey(name, draftMetamagic);
     setDraftMetamagic((prev) => [
@@ -154,13 +194,14 @@ export function PreparedEntryEditDialog({
   };
 
   const save = () => {
-    const parsedLevelOverride = parseNonNegativeInt(draftLevelOverride);
-    onSave({
-      displayNameOverride: normalizeOptionalText(draftDisplayName),
-      notes: normalizeOptionalText(draftNotes),
-      metamagic: draftMetamagic.length > 0 ? draftMetamagic : undefined,
-      levelOverride: parsedLevelOverride,
+    if (!overrideInput.current?.reportValidity()) return;
+    const patch = getPreparedEntryChanges(openedEntry.current, {
+      displayNameOverride: draftDisplayName,
+      notes: draftNotes,
+      metamagic: draftMetamagic,
+      levelOverride: parseNonNegativeInt(draftLevelOverride),
     });
+    if (Object.keys(patch).length) onSave(patch);
     setOpen(false);
   };
 
@@ -216,6 +257,7 @@ export function PreparedEntryEditDialog({
               {t("prepared.entry.level-override")}
             </FieldLabel>
             <Input
+              ref={overrideInput}
               id="prepared-level-override"
               type="number"
               min={0}
@@ -227,7 +269,7 @@ export function PreparedEntryEditDialog({
             <FieldDescription>
               {t("prepared.entry.level-override-help",
                 {
-                  adj: `${totalMetamagicLevelAdj >= 0 ? "+" : ""}${totalMetamagicLevelAdj}`,
+                  adj: formatLevelAdjustment(totalMetamagicLevelAdj),
                 },
               )}
             </FieldDescription>
@@ -269,6 +311,7 @@ export function PreparedEntryEditDialog({
                 min={0}
                 step={1}
                 placeholder={t("prepared.entry.level-adj-placeholder")}
+                ref={adjustmentInput}
                 value={customMetaLevelAdj}
                 onChange={(e) => setCustomMetaLevelAdj(e.target.value)}
               />
@@ -306,7 +349,7 @@ export function PreparedEntryEditDialog({
                       <span>
                         {label}
                         {typeof tag.levelAdj === "number"
-                          ? ` (+${tag.levelAdj})`
+                          ? ` (${formatLevelAdjustment(tag.levelAdj)})`
                           : ""}
                       </span>
                       <X className="h-3 w-3" />
@@ -318,7 +361,7 @@ export function PreparedEntryEditDialog({
             <FieldDescription>
               {t("prepared.entry.metamagic-summary-with-adj", {
                 summary: metamagicSummary,
-                adj: totalMetamagicLevelAdj,
+                adj: formatLevelAdjustment(totalMetamagicLevelAdj),
               })}
             </FieldDescription>
           </Field>

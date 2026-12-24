@@ -57,7 +57,7 @@ describe("prepared derivation", () => {
     expect(getEffectivePreparedLevel(entry, spell(), [], [8])).toBe(2);
   });
 
-  it("adds metamagic adjustment and clamps out-of-range levels", () => {
+  it("preserves the computed level and honors explicit overrides", () => {
     const entry: PreparedEntry = {
       entryId: "a",
       spellId: 1,
@@ -65,7 +65,7 @@ describe("prepared derivation", () => {
       metamagic: [{ key: "heighten", levelAdj: 8 }],
     };
 
-    expect(getEffectivePreparedLevel(entry, spell(), [1], [])).toBe(0);
+    expect(getEffectivePreparedLevel(entry, spell(), [1], [])).toBe(11);
     expect(
       getEffectivePreparedLevel(
         { ...entry, levelOverride: 12 },
@@ -73,7 +73,30 @@ describe("prepared derivation", () => {
         [1],
         [],
       ),
-    ).toBe(0);
+    ).toBe(12);
+  });
+
+  it("keeps exceptions separate and regroups a corrected used entry", () => {
+    const entries: PreparedEntry[] = [0, 9, -1, 10].map((level) => ({
+      entryId: String(level),
+      spellId: 1,
+      state: "used",
+      metamagic: [{ key: "custom", levelAdj: level - 3 }],
+    }));
+    const group = () => buildPreparedColumns({
+      entries,
+      spellsById: new Map([[1, spell()]]),
+      selectedClassIds: [1],
+      selectedDomainIds: [],
+    });
+    const columns = group();
+    for (const [index, level] of [0, 9, -1, 10].entries()) {
+      expect(columns.get(level)).toEqual([entries[index]]);
+    }
+    entries[3] = { ...entries[3], levelOverride: 0 };
+    const corrected = group();
+    expect(corrected.has(10)).toBe(false);
+    expect(corrected.get(0)).toEqual([entries[0], entries[3]]);
   });
 
   it("places entries into derived level columns", () => {
@@ -93,7 +116,7 @@ describe("prepared derivation", () => {
       selectedDomainIds: [],
     });
 
-    expect(columns[3]).toEqual([entries[0]]);
-    expect(columns[5]).toEqual([entries[1]]);
+    expect(columns.get(3)).toEqual([entries[0]]);
+    expect(columns.get(5)).toEqual([entries[1]]);
   });
 });

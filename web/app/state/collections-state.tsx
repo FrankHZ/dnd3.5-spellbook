@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   getBook,
   isInBook,
   loadCollections,
-  saveCollections,
+  subscribeCollections,
+  updateCollections,
 } from "~/storage/collections";
 import {
   getActivePreparedBook,
@@ -19,7 +20,6 @@ import type {
   SpellIdBook,
 } from "~/storage/collections.type";
 import { normalizePositiveIntIds } from "~/storage/prepared-normalize";
-import { useImmer } from "use-immer";
 import { DEFAULT_BOOK_ID } from "~/storage/keys";
 
 type AddPreparedOptions = {
@@ -95,6 +95,12 @@ function getSpellIdBookById(
   return book;
 }
 
+function getPreparedTarget(state: CollectionsState, bookId: string | null) {
+  return bookId === null
+    ? getActivePreparedBook(state)
+    : getPreparedBookById(state, bookId);
+}
+
 const CollectionsContext = createContext<Ctx | null>(null);
 
 export function CollectionsProvider({
@@ -102,18 +108,20 @@ export function CollectionsProvider({
 }: {
   children: ReactNode;
 }) {
-  const [collections, setCollections] = useImmer<CollectionsState>(() =>
-    loadCollections(),
-  );
+  const [collections, setSnapshot] = useState(loadCollections);
 
-  useEffect(() => saveCollections(collections), [collections]);
+  useEffect(() => subscribeCollections(setSnapshot), []);
 
   const value = useMemo<Ctx>(() => {
-    const preparedBook: Ctx["preparedBook"] = {
-      add: (bookId, spellId, opts) => {
+    function setCollections(edit: (draft: CollectionsState) => void) {
+      setSnapshot(updateCollections(edit));
+    }
+
+    const preparedBook = {
+      add: (bookId: string | null, spellId, opts) => {
         const entryId = makeEntryId();
         setCollections((draft) => {
-          const b = getPreparedBookById(draft, bookId);
+          const b = getPreparedTarget(draft, bookId);
           if (!b) return;
 
           const entry: PreparedEntry = {
@@ -146,41 +154,41 @@ export function CollectionsProvider({
           );
         });
       },
-      removeEntry: (bookId, entryId) => {
+      removeEntry: (bookId: string | null, entryId) => {
         setCollections((draft) => {
-          const b = getPreparedBookById(draft, bookId);
+          const b = getPreparedTarget(draft, bookId);
           if (!b) return;
 
           const idx = b.entries.findIndex((e) => e.entryId === entryId);
           if (idx >= 0) b.entries.splice(idx, 1);
         });
       },
-      removeAllBySpellId: (bookId, spellId) => {
+      removeAllBySpellId: (bookId: string | null, spellId) => {
         setCollections((draft) => {
-          const b = getPreparedBookById(draft, bookId);
+          const b = getPreparedTarget(draft, bookId);
           if (!b) return;
           b.entries = b.entries.filter((e) => e.spellId !== spellId);
         });
       },
-      clear: (bookId) => {
+      clear: (bookId: string | null) => {
         setCollections((draft) => {
-          const b = getPreparedBookById(draft, bookId);
+          const b = getPreparedTarget(draft, bookId);
           if (!b) return;
           b.entries = [];
         });
       },
-      setEntry: (bookId, entryId, patch) => {
+      setEntry: (bookId: string | null, entryId, patch) => {
         setCollections((draft) => {
-          const b = getPreparedBookById(draft, bookId);
+          const b = getPreparedTarget(draft, bookId);
           if (!b) return;
           const e = b.entries.find((x) => x.entryId === entryId);
           if (!e) return;
           Object.assign(e, patch);
         });
       },
-      resetUsed: (bookId) => {
+      resetUsed: (bookId: string | null) => {
         setCollections((draft) => {
-          const b = getPreparedBookById(draft, bookId);
+          const b = getPreparedTarget(draft, bookId);
           if (!b) return;
           for (const e of b.entries.filter((e) => e.state === "used")) {
             e.state = "ok";
@@ -192,27 +200,25 @@ export function CollectionsProvider({
         return b ? b.entries.some((e) => e.spellId === spellId) : false;
       },
       getPrefs: (bookId) => getPreparedPrefsByBookId(collections, bookId),
-      setSelectedClassIds: (bookId, ids) => {
+      setSelectedClassIds: (bookId: string | null, ids) => {
         setCollections((draft) => {
-          const b = getPreparedBookById(draft, bookId);
+          const b = getPreparedTarget(draft, bookId);
           if (!b) return;
           b.selectedClassIds = Array.from(
             new Set(ids.filter((n) => Number.isInteger(n) && n > 0)),
           );
         });
       },
-      setSelectedDomainIds: (bookId, ids) => {
+      setSelectedDomainIds: (bookId: string | null, ids) => {
         setCollections((draft) => {
-          const b = getPreparedBookById(draft, bookId);
+          const b = getPreparedTarget(draft, bookId);
           if (!b) return;
           b.selectedDomainIds = Array.from(
             new Set(ids.filter((n) => Number.isInteger(n) && n > 0)),
           );
         });
       },
-    };
-
-    const activePreparedBookId = getActivePreparedBook(collections)?.id ?? null;
+    } satisfies Ctx["preparedBook"];
 
     return {
       collections,
@@ -240,47 +246,22 @@ export function CollectionsProvider({
           });
         },
       },
+      // Resolve the active book in the latest draft, even for a stale callback.
       prepared: {
-        add: (spellId, opts) =>
-          activePreparedBookId
-            ? preparedBook.add(activePreparedBookId, spellId, opts)
-            : "",
-        removeEntry: (entryId) => {
-          if (!activePreparedBookId) return;
-          preparedBook.removeEntry(activePreparedBookId, entryId);
-        },
-        removeAllBySpellId: (spellId) => {
-          if (!activePreparedBookId) return;
-          preparedBook.removeAllBySpellId(activePreparedBookId, spellId);
-        },
-        clear: () => {
-          if (!activePreparedBookId) return;
-          preparedBook.clear(activePreparedBookId);
-        },
-        setEntry: (entryId, patch) => {
-          if (!activePreparedBookId) return;
-          preparedBook.setEntry(activePreparedBookId, entryId, patch);
-        },
-        resetUsed: () => {
-          if (!activePreparedBookId) return;
-          preparedBook.resetUsed(activePreparedBookId);
-        },
-        isInPrepared: (spellId) => {
-          if (!activePreparedBookId) return false;
-          return preparedBook.isInPrepared(activePreparedBookId, spellId);
-        },
-        getPrefs: () => {
-          if (!activePreparedBookId) return getPreparedPrefs(collections);
-          return preparedBook.getPrefs(activePreparedBookId);
-        },
-        setSelectedClassIds: (ids) => {
-          if (!activePreparedBookId) return;
-          preparedBook.setSelectedClassIds(activePreparedBookId, ids);
-        },
-        setSelectedDomainIds: (ids) => {
-          if (!activePreparedBookId) return;
-          preparedBook.setSelectedDomainIds(activePreparedBookId, ids);
-        },
+        add: (spellId, opts) => preparedBook.add(null, spellId, opts),
+        removeEntry: (entryId) => preparedBook.removeEntry(null, entryId),
+        removeAllBySpellId: (spellId) =>
+          preparedBook.removeAllBySpellId(null, spellId),
+        clear: () => preparedBook.clear(null),
+        setEntry: (entryId, patch) => preparedBook.setEntry(null, entryId, patch),
+        resetUsed: () => preparedBook.resetUsed(null),
+        isInPrepared: (spellId) =>
+          getActivePreparedBook(collections)?.entries.some(
+            (entry) => entry.spellId === spellId,
+          ) ?? false,
+        getPrefs: () => getPreparedPrefs(collections),
+        setSelectedClassIds: (ids) => preparedBook.setSelectedClassIds(null, ids),
+        setSelectedDomainIds: (ids) => preparedBook.setSelectedDomainIds(null, ids),
       },
       preparedBook,
     };

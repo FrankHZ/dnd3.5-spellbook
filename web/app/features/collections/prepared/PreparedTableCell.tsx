@@ -23,7 +23,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { PreparedEntryEditDialog } from "./PreparedEntryEditDialog";
 import { DEFAULT_PREPARED_ROW_MIN_HEIGHT } from "./prepared-layout";
-import { summarizePreparedEntry } from "./prepared-entry-summary";
+import { formatLevelAdjustment, summarizePreparedEntry } from "./prepared-entry-summary";
 
 const TRAILING_ACTION_BUTTON_CLASS =
   "app-row-trailing-action shrink-0 text-muted-foreground hover:text-foreground";
@@ -104,7 +104,7 @@ export function PreparedTableCell({
         const tagName =
           tag.name?.trim() || tMeta(tag.key, { defaultValue: tag.key });
         return typeof tag.levelAdj === "number"
-          ? `${tagName} (+${tag.levelAdj})`
+          ? `${tagName} (${formatLevelAdjustment(tag.levelAdj)})`
           : tagName;
       })
       .join(", ");
@@ -225,7 +225,7 @@ export function PreparedTableCell({
                   <div>{localizedMetamagicSummary}</div>
                   <div className="text-xs text-muted-foreground">
                     {t("prepared.entry.total-level-adj", {
-                      adj: summary.metamagicTotalAdj,
+                      adj: formatLevelAdjustment(summary.metamagicTotalAdj),
                     })}
                   </div>
                 </div>
