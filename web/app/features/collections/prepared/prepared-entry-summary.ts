@@ -11,6 +11,10 @@ export type PreparedEntrySummary = {
   metamagicTotalAdj: number;
 };
 
+export function formatLevelAdjustment(value: number): string {
+  return value >= 0 ? `+${value}` : String(value);
+}
+
 export function summarizePreparedEntry(
   entry: PreparedEntry,
   baseName: string,
@@ -28,7 +32,7 @@ export function summarizePreparedEntry(
         .map((tag) => {
           const tagName = tag.name ?? tag.key;
           return typeof tag.levelAdj === "number"
-            ? `${tagName} (+${tag.levelAdj})`
+            ? `${tagName} (${formatLevelAdjustment(tag.levelAdj)})`
             : tagName;
         })
         .join(", ")
