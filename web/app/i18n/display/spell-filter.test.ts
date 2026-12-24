@@ -2,6 +2,7 @@ import type {
   SpellFilterVocabularyItem,
   SpellMechanicFilterVocabularyItem,
 } from "@dnd/contracts";
+import { createInstance } from "i18next";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -58,7 +59,9 @@ describe("spell filter display labels", () => {
     expect(getTaxonomyFilterDisplayLabel(item, t)).toBe("见正文");
   });
 
-  it("falls back to server labels for unknown taxonomy keys", () => {
+  it("falls back to server labels for unknown taxonomy keys", async () => {
+    const i18n = createInstance();
+    await i18n.init({ lng: "zh", fallbackLng: "en", resources: {} });
     const item = {
       key: "future",
       name: "Future",
@@ -66,7 +69,7 @@ describe("spell filter display labels", () => {
       category: "spell_descriptor",
     } satisfies SpellFilterVocabularyItem;
 
-    expect(getTaxonomyFilterDisplayLabel(item, t)).toBe("Future");
+    expect(getTaxonomyFilterDisplayLabel(item, i18n.t)).toBe("Future");
   });
 
   it("localizes mechanics bucket labels by group and key", () => {

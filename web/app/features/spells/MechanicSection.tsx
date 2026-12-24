@@ -75,7 +75,7 @@ export function MechanicsSection({ casting }: { casting: SpellCasting }) {
       raw,
       facet: casting.mechanics?.[field],
       language,
-      t: (key, options) => t(key, options),
+      t,
     });
 
   const targetValue = displayValue("target", casting.target);

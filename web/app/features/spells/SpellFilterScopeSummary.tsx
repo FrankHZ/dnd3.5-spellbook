@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 type SpellFilterScopeSummaryTranslate = (
   key: string,
-  options?: { count?: number; ns: "spell-scope" },
+  options: { ns: "spell-scope" },
 ) => string;
 
 type SpellFilterScopeSummaryProps = {

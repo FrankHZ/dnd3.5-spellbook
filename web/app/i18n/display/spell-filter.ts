@@ -6,7 +6,7 @@ import type {
 
 export type SpellFilterLabelTranslator = (
   key: string,
-  options?: { defaultValue?: string; ns?: string },
+  options: { defaultValue: string; ns: "spell-filter-vocabulary" },
 ) => string;
 
 export type SpellMechanicFilterGroupId =

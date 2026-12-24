@@ -45,6 +45,14 @@ export const spell: SpellDetailView = {
     range: "37 feet",
     duration: "3 rounds",
     mechanics: {
+      range: {
+        category: "fixed",
+        amount: 37,
+        unit: "ft",
+        flags: {},
+        normalizedText: "37 feet",
+        displayCoverage: "complete",
+      },
       duration: {
         category: "rounds",
         amount: 3,
