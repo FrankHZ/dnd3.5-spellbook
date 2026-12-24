@@ -5,8 +5,10 @@ import path from "node:path";
 import type Database from "better-sqlite3";
 
 // Definition pairs only. https://github.com/FrankHZ/dnd3.5-spellbook/issues/783#issuecomment-8040847480
-export const domainRevision = "4fe6e7bfa7b6f9ac872186e929610c7874130bf2";
-const file = "domain-sources/issue-783/candidate.json";
+export const firstRevision = "4fe6e7bfa7b6f9ac872186e929610c7874130bf2";
+// https://github.com/FrankHZ/dnd3.5-spellbook/issues/802#issuecomment-8046652856
+export const definitionRevision = "461fee58725510e731c3574e9507631c7a7a00ed";
+export const domainRevision = [firstRevision, definitionRevision].join("+");
 
 type Pair = {
   rulebookId: number;
@@ -21,17 +23,16 @@ type Book = {
   editionId: number;
 };
 
-// Keep the fixed Git lookup and the write in one operation. No caller-supplied
-// rows, revision labels or spell publication IDs can grant source authority.
-export function importDomainSources(
-  dataRoot: string,
-  rules: Database.Database,
-  content: Database.Database,
-  apply = false,
-) {
-  assert(rules.readonly, "Readonly rules required");
+function candidate(dataRoot: string, issue: number, revision: string) {
+  const file = `domain-sources/issue-${issue}/candidate.json`;
   const committed = childProcess
-    .execFileSync("git", ["-C", dataRoot, "show", `${domainRevision}:${file}`])
+    .execFileSync("git", [
+      "--no-replace-objects",
+      "-C",
+      dataRoot,
+      "show",
+      `${revision}:${file}`,
+    ])
     .toString("utf8");
   assert.equal(
     fs.readFileSync(path.join(dataRoot, file), "utf8").replace(/\r\n/g, "\n"),
@@ -46,29 +47,59 @@ export function importDomainSources(
   } = JSON.parse(committed);
   assert.equal(input.schemaVersion, 1);
   assert.equal(input.status, "candidate");
+  const ids = new Set(input.books.map((b) => b.rulebookId));
+  assert.equal(ids.size, input.books.length, "Duplicate book");
+  for (const row of input.rows) assert(ids.has(row.rulebookId), "Unbound book");
+  return input;
+}
+
+// Keep the fixed Git lookup and the write in one operation. No caller-supplied
+// rows, revision labels or spell publication IDs can grant source authority.
+export function importDomainSources(
+  dataRoot: string,
+  rules: Database.Database,
+  content: Database.Database,
+  apply = false,
+) {
+  assert(rules.readonly, "Readonly rules required");
+  const first = candidate(dataRoot, 783, firstRevision);
+  const definitions = candidate(dataRoot, 802, definitionRevision);
   assert.deepEqual(
-    input.books.map((b) => b.rulebookId),
+    first.books.map((b) => b.rulebookId),
     [6, 86],
   );
-  const book = rules.prepare(
-    "SELECT id AS rulebookId, name, slug, dnd_edition_id AS editionId FROM dnd_rulebook WHERE id=?",
+  assert.equal(first.rows.length, 97);
+  assert.equal(first.rows.filter((r) => r.rulebookId === 6).length, 22);
+  assert.equal(first.rows.filter((r) => r.rulebookId === 86).length, 75);
+  const original = new Set(first.rows.map((r) => r.domainId));
+  assert.equal(original.size, 97, "Unexpected overlap in first batch");
+  assert.equal(definitions.rows.length, 18);
+  const added = new Set(definitions.rows.map((r) => r.domainId));
+  assert.equal(added.size, 17, "Unexpected new domain count");
+  for (const id of added) assert(!original.has(id), "Expected new domain");
+
+  const books = [...first.books, ...definitions.books];
+  const extra = definitions.rows;
+  const rows = [...first.rows, ...extra].sort(
+    (a, b) => a.rulebookId - b.rulebookId || a.domainId - b.domainId,
   );
-  for (const expected of input.books)
+  assert.equal(
+    new Set(rows.map((r) => `${r.rulebookId}:${r.domainId}`)).size,
+    rows.length,
+    "Duplicate domain pair",
+  );
+  const book = rules.prepare(
+    `SELECT b.id AS rulebookId, b.name, b.slug, b.dnd_edition_id AS editionId
+     FROM dnd_rulebook b JOIN dnd_dndedition e ON e.id=b.dnd_edition_id
+     WHERE b.id=? AND e.system='DnD 3.5'`,
+  );
+  for (const expected of books)
     assert.deepEqual(
       book.get(expected.rulebookId),
       expected,
       "Rulebook identity changed",
     );
 
-  const rows = input.rows;
-  assert.equal(rows.length, 97);
-  assert.equal(rows.filter((r) => r.rulebookId === 6).length, 22);
-  assert.equal(rows.filter((r) => r.rulebookId === 86).length, 75);
-  assert.equal(
-    new Set(rows.map((r) => r.domainId)).size,
-    97,
-    "Unexpected overlap in first batch",
-  );
   const domain = rules.prepare(
     "SELECT id AS domainId, name, slug FROM dnd_domain WHERE id=?",
   );
@@ -79,6 +110,11 @@ export function importDomainSources(
       "Domain identity changed",
     );
 
+  const previous = {
+    id: 1,
+    handoffRevision: firstRevision,
+    pairCount: first.rows.length,
+  };
   const marker = {
     id: 1,
     handoffRevision: domainRevision,
@@ -89,6 +125,15 @@ export function importDomainSources(
       content.prepare("SELECT 1 FROM SpellContent LIMIT 1").get(),
       "Populated content required",
     );
+    const contentBook = content.prepare(
+      "SELECT legacyRulebookId AS rulebookId, name, slug, editionId FROM RulebookContent WHERE legacyRulebookId=?",
+    );
+    for (const expected of books)
+      assert.deepEqual(
+        contentBook.get(expected.rulebookId),
+        expected,
+        "Content book changed",
+      );
     const owners = content.prepare(
       "SELECT DISTINCT ownerName AS name, ownerSlug AS slug FROM SpellListEntry WHERE listType='domain' AND ownerLegacyId=?",
     );
@@ -113,6 +158,14 @@ export function importDomainSources(
       )
       .all();
     if (!imports.length && !saved.length) return "empty";
+    if (
+      (imports[0] as typeof previous | undefined)?.handoffRevision ===
+      firstRevision
+    ) {
+      assert.deepEqual(imports, [previous], "Unexpected first import");
+      assert.deepEqual(saved, first.rows, "First mappings differ");
+      return "previous";
+    }
     assert.deepEqual(imports, [marker], "Unexpected domain import");
     assert.deepEqual(saved, rows, "Domain mappings differ");
     return "installed";
@@ -124,16 +177,27 @@ export function importDomainSources(
   assert(!content.inTransaction, "Importer owns its transaction");
   content
     .transaction(() => {
-      assert.equal(inspect(), "empty");
+      assert.equal(inspect(), state, "Domain state changed before write");
+      const total = () =>
+        content.prepare("SELECT total_changes()").pluck().get() as number;
+      const start = total();
+      const pending = state === "previous" ? extra : rows;
       const insert = content.prepare(
         "INSERT INTO DomainSourceMapping (rulebookId,domainId,name,slug) VALUES (@rulebookId,@domainId,@name,@slug)",
       );
-      for (const row of rows) insert.run(row);
+      for (const row of pending) insert.run(row);
       content
         .prepare(
-          "INSERT INTO DomainSourceImport (id,handoffRevision,pairCount) VALUES (@id,@handoffRevision,@pairCount)",
+          state === "previous"
+            ? "UPDATE DomainSourceImport SET handoffRevision=@handoffRevision,pairCount=@pairCount WHERE id=@id"
+            : "INSERT INTO DomainSourceImport (id,handoffRevision,pairCount) VALUES (@id,@handoffRevision,@pairCount)",
         )
         .run(marker);
+      assert.equal(
+        total() - start,
+        pending.length + 1,
+        "Unexpected mapping side effects",
+      );
       assert.equal(inspect(), "installed");
     })
     .immediate();
