@@ -23,7 +23,7 @@ const messages: Record<string, string> = {
   "mechanics.values.units.round": "轮",
 };
 
-const t: SpellMechanicDisplayTranslator = (key, options = {}) => {
+const t: SpellMechanicDisplayTranslator = (key, options) => {
   const template = messages[key] ?? String(options.defaultValue ?? key);
   return Object.entries(options).reduce(
     (value, [name, replacement]) =>

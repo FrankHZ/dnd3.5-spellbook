@@ -46,6 +46,7 @@ test("retain the same detail and related rows through the first Chinese refresh"
   await page.goto("/spells/42");
   const row = page.locator('main a[href="/spells/43"]');
   await expect(row).toContainText("Opal Ray, Greater");
+  await expect(page.getByText("37 feet", { exact: true })).toBeVisible();
   const meta = page.waitForRequest("**/api/meta/i18n?*");
   const detail = page.waitForRequest("**/api/spells/42?*");
   await page.getByRole("radio", { name: "Chinese" }).click();
@@ -63,6 +64,7 @@ test("retain the same detail and related rows through the first Chinese refresh"
   await expect(row).toContainText("Opal Ray, Greater");
   releaseSearch.resolve();
   await expect(row).toContainText("高等欧泊射线");
+  await expect(page.getByText("37尺", { exact: true })).toBeVisible();
   await expect(page.locator("header + div.border-b")).toHaveCount(0);
   releaseMeta.resolve();
 
@@ -206,4 +208,27 @@ test("removing favorites keeps keyboard focus in the list and reuses rows", asyn
     page.getByRole("link", { name: "Back", exact: true }),
   ).toBeFocused();
   expect(batches).toEqual([[42, 43, 44]]);
+});
+
+test("Browse keeps component filters when switching languages", async ({ page }) => {
+  await page.goto("/browse?classIds=7&level=all");
+  const trigger = page.getByTestId("advanced-spell-filters-trigger");
+  const summary = page.getByTestId("spell-filter-scope-summary");
+  await trigger.click();
+  await page.getByText("Component filters", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "V", exact: true }).check();
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/componentKeys=verbal/);
+  await expect(trigger).toContainText("1 active");
+  await expect(summary).toContainText("Components 1");
+
+  await page.getByRole("radio", { name: "Chinese" }).click();
+  await expect(summary).toContainText("成分 1");
+  await expect(trigger).toContainText("已选1项");
+  await trigger.click();
+  await expect(page.getByRole("checkbox", { name: /言语/ })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.getByRole("radio", { name: "英文" }).click();
+  await expect(summary).toContainText("Components 1");
+  await expect(page).toHaveURL(/componentKeys=verbal/);
 });

@@ -7,7 +7,8 @@ export type SpellMechanicField = keyof SpellMechanicDetailMetadata;
 
 export type SpellMechanicDisplayTranslator = (
   key: string,
-  options?: Record<string, unknown>,
+  options: { defaultValue: string; ns: "spell-mechanic-vocabulary" } &
+    Record<string, string | number>,
 ) => string;
 
 type DisplayOptions = {
@@ -56,7 +57,7 @@ function translate(
   t: SpellMechanicDisplayTranslator,
   key: string,
   fallback: string,
-  options?: Record<string, unknown>,
+  options?: Record<string, string | number>,
 ) {
   const value = t(`mechanics.values.${key}`, {
     defaultValue: fallback,
