@@ -52,6 +52,10 @@ if ([string]::IsNullOrWhiteSpace($SshAlias)) {
 
 $copies = @(
     @{
+        Source = Join-Path $PSScriptRoot 'deployment-db.sh'
+        Target = "${SshAlias}:~/deployment-db.sh"
+    },
+    @{
         Source = Join-Path $PSScriptRoot 'deploy-backend.sh'
         Target = "${SshAlias}:~/deploy-backend.sh"
     },

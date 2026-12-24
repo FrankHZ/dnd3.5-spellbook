@@ -58,7 +58,6 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION || 'ap-northeast-1' }}
       DEPLOY_LIGHTSAIL_INSTANCE_NAME: ${{ vars.DEPLOY_LIGHTSAIL_INSTANCE_NAME }}
       DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT || '22' }}
-      REMOTE_DEPLOY_SCRIPT: /tmp/spellbook-deploy-${{ github.run_id }}-${{ github.run_attempt }}.sh
 
     steps:
       - name: Require main branch
@@ -185,13 +184,21 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          remote_dir="$(ssh -i ~/.ssh/deploy_key -p "$DEPLOY_SSH_PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$DEPLOY_SSH_USER@$DEPLOY_SSH_HOST" \
+            "mktemp -d /tmp/spellbook-deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.XXXXXXXX")"
+          [[ "$remote_dir" =~ ^/tmp/spellbook-deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT\.[a-zA-Z0-9]{8}$ ]]
+          echo "REMOTE_DEPLOY_SCRIPT=$remote_dir/deploy-backend.sh" >> "$GITHUB_ENV"
           scp -i ~/.ssh/deploy_key -P "$DEPLOY_SSH_PORT" \
             -o BatchMode=yes \
             -o ConnectTimeout=15 \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             docs/deployment-scripts/deploy-backend.sh \
-            "$DEPLOY_SSH_USER@$DEPLOY_SSH_HOST:$REMOTE_DEPLOY_SCRIPT"
+            docs/deployment-scripts/deployment-db.sh \
+            "$DEPLOY_SSH_USER@$DEPLOY_SSH_HOST:$remote_dir/"
 
       - name: Deploy backend API at validated commit
         shell: bash
@@ -223,7 +230,7 @@ jobs:
           DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
           DEPLOY_SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
         run: |
-          if [ ! -f ~/.ssh/deploy_key ] || [ ! -f ~/.ssh/known_hosts ]; then
+          if [ -z "${REMOTE_DEPLOY_SCRIPT:-}" ] || [ ! -f ~/.ssh/deploy_key ] || [ ! -f ~/.ssh/known_hosts ]; then
             exit 0
           fi
           ssh -i ~/.ssh/deploy_key -p "$DEPLOY_SSH_PORT" \
@@ -232,7 +239,7 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             "$DEPLOY_SSH_USER@$DEPLOY_SSH_HOST" \
-            rm -f "$REMOTE_DEPLOY_SCRIPT"
+            "rm -f '$REMOTE_DEPLOY_SCRIPT' '${REMOTE_DEPLOY_SCRIPT%/*}/deployment-db.sh' && rmdir '${REMOTE_DEPLOY_SCRIPT%/*}'"
 
       - name: Restore Lightsail SSH ingress
         if: ${{ always() }}
