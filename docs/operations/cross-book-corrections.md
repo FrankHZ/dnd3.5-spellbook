@@ -66,3 +66,42 @@ Only the main gate may repeat the operation on backed-up operator content after
 independent acceptance. Restore the pre-write content backup if verification
 fails and recovery is unsafe. Follow the [deployment safeguards](deployment.md)
 for separately authorized content-only activation. Never replace app-state.
+
+## Version-specific bodies
+
+[#795](https://github.com/FrankHZ/dnd3.5-spellbook/issues/795) uses the same
+fixed private revision above. Only #704 (719, 1267, 1534, 1964, 1972, 1992)
+and #705 (1024) supply replacement bodies. The latter includes five tables.
+Unresolved English inconsistencies remain as reviewed. The canonical summary
+inventory supplies read-only expectations for #704, including missing rows.
+Its import timestamps match the #705 snapshot.
+
+For #794 run this step after the source changes and **before** the mechanics
+update. Use the same absolute-path `$inputs` array and single-writer safeguards
+as above. The first invocation checks the completed #730 bodies, summaries,
+annotation chain and current index. It compares the seven spells with their
+reviewed mechanics snapshots, since the current normalizer already generates
+the next projection. For older #726 prerequisites lacking facet snapshots,
+it checks raw mechanic sources. Do not reapply #730.
+
+```powershell
+npm run -w data-tools cross-book:versions -- @inputs
+npm run -w data-tools cross-book:versions -- @inputs --apply
+npm run -w data-tools cross-book:versions -- @inputs --apply
+```
+
+Require `state=before` on a fresh baseline. The transaction replaces only the
+effective bodies and HTML for 1024 and 1992, adds five absence-guarded effective
+rows and records their provenance with a single `crossBookVersionBodies` build
+note. Existing effective names keep their original evidence. Newly materialized
+names retain their CHM source keys without a new review. Body keys follow
+`db-english:<issue>:<id>:body`. No summaries or mechanics are written.
+
+Expect seven accepted bodies, zero accepted names and five additional search
+documents. Check default Chinese and explicit effective against the accepted
+bodies, explicit CHM against the originals and English against the canonical
+rows. Check variant-specific full-text hits and the retained summaries. Before
+advancing, require `complete=true` and two `no-op` stages on repeat. The same
+recovery rules apply if search is interrupted. Stop on mixed or drifted state.
+After a subsequent mechanics change use the combined verification and paired
+recovery procedure for #794 instead of replaying this earlier step.

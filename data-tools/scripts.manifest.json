@@ -795,6 +795,13 @@
       "requiresSqlite": true,
       "writeCapable": true
     },
+    "cross-book:versions": {
+      "module": "rules-content",
+      "lifecycle": "maintained-local",
+      "requiresLocalData": true,
+      "requiresSqlite": true,
+      "writeCapable": true
+    },
     "cross-book:test": {
       "module": "harness",
       "lifecycle": "portable",

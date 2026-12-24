@@ -8,6 +8,8 @@ import {contentSearchStep} from "../db/content-search-step";
 import {acceptedOverlay, type AcceptedOverlayInput} from "../dice-intake/accepted-overlay";
 import {requireHandoffDbRoles} from "../dice-intake/db-english-handoff";
 import {requireKnownAnnotations} from "../rules-content/known-annotations";
+import {verifyVersionBody} from "./versions";
+import {runCrossBook} from "./cli";
 import {overlayRow} from "./activation";
 import {summaryCorrection, type Target} from "./evidence";
 
@@ -79,6 +81,50 @@ async function test(temp: string) {
     assert.deepEqual(snapshot(), after);
     db.prepare("UPDATE I18nSpellSummaryText SET summaryText=? WHERE id=?").run(edit.before.summaryText, edit.before.id);
     assert.throws(() => run(), /summary or source drift/);
+    db.prepare("UPDATE I18nSpellSummaryText SET summaryText=? WHERE id=?").run(edit.after.summaryText, edit.before.id);
+    assert.deepEqual(snapshot(), after);
+    const nextBody = {descriptionHtml: "<p><b>versiontoken</b></p>", descriptionText: "versiontoken"};
+    verifyVersionBody(nextBody, false);
+    assert.throws(() => verifyVersionBody({...nextBody, descriptionText: "other"}, false));
+    assert.throws(() => verifyVersionBody({...nextBody, descriptionHtml: "<p onclick='x'>versiontoken</p>"}, false));
+    const table = (n: number) => "<table><tbody>" + "<tr><td>a</td><td>b</td></tr>".repeat(n) + "</tbody></table>";
+    const complex = {descriptionHtml: "<p>A<br>B</p>" + table(7) + table(6).repeat(4),
+      descriptionText: "A\nB\n\n" + [7,6,6,6,6].map(n => Array(n).fill("a\tb").join("\n")).join("\n\n")};
+    verifyVersionBody(complex, true);
+    assert.throws(() => verifyVersionBody({...complex, descriptionHtml: complex.descriptionHtml.replace("<td>a", "<td>b")}, true));
+    for (const args of [["--spell-id", "100"], ["--accepted-revision", "other"], ["--apply", "--apply"]])
+      assert.throws(() => runCrossBook(["versions", ...args]), /unknown|exact accepted/);
+
+    const old = db.prepare("SELECT * FROM I18nSpellText WHERE variant='effective' AND spellId=100").get() as Record<string, any>;
+    const update = overlayRow({...target, issue: 705, effective: old, body: nextBody});
+    const insert = overlayRow({...other, issue: 704, chm: {name: "kept", sourceKey: "prior"}, body: nextBody});
+    assert.equal(update.nameProvenanceJson, old.nameProvenanceJson);
+    assert.equal(JSON.parse(insert.nameProvenanceJson!).origin.sourceKey, "prior");
+    assert.equal(JSON.parse(update.bodyProvenanceJson).origin.sourceKey, "db-english:705:100:body");
+    const version: AcceptedOverlayInput = {rows: [update, insert], noteKey: "crossBookVersionBodies",
+      note: {synthetic: true}, verifyTargets() {}, correction: {before: [old, null],
+        verifyPriorAnnotations(_db, meta) {assert.deepEqual(meta.overlays, {crossBookDbEnglish: input.note});}}};
+    const apply = (fault?: Parameters<typeof acceptedOverlay>[3]) => acceptedOverlay(db, () => version, "apply", fault);
+    assert.throws(() => apply(p => {if (p === "inside-overlay") throw Error("abort");}), /abort/);
+    assert.deepEqual(snapshot(), after);
+    db.exec("UPDATE I18nSpellText SET nameProvenanceJson='drift' WHERE id='dice-effective:6:100'");
+    assert.throws(() => apply(), /complete effective predecessor/);
+    db.prepare("UPDATE I18nSpellText SET nameProvenanceJson=? WHERE id=?").run(old.nameProvenanceJson, old.id);
+    db.exec("UPDATE SpellSearchIndexState SET documentCount=0");
+    assert.throws(() => apply(), /stale predecessor search/);
+    contentSearchStep(db, "apply");
+    assert.throws(() => apply(p => {if (p === "after-overlay") throw Error("stopped");}), /stopped/);
+    const result = apply();
+    assert.equal(result.overlay, "no-op");
+    assert.equal(result.search, "committed");
+    assert.equal(result.scope?.acceptedBodies, 2);
+    assert.equal(result.scope?.acceptedNames, 0);
+    assert.deepEqual(match.all("body:versiontoken"), ["effective", "effective"]);
+    const written = changes();
+    assert(apply().complete);
+    assert.equal(changes(), written);
+    db.exec("DELETE FROM I18nSpellText WHERE id='dice-effective:6:101'");
+    assert.throws(() => apply(), /partial\/extra/);
     console.log("Cross-book overlay, summary ownership, rollback, search recovery and no-op passed");
   } finally { db.close(); }
 }
