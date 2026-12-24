@@ -146,7 +146,7 @@ export function SpellCard({
               </div>
 
               {classLevelEntries.length > 0 && (
-                <div className="line-clamp-2 break-words">
+                <div className="line-clamp-2 break-keep wrap-anywhere">
                   <span className="mr-1.5 text-muted-foreground/75">
                     {tScope("labels.classes")}
                   </span>
@@ -154,7 +154,7 @@ export function SpellCard({
                     <Fragment key={entry.key}>
                       <span className="font-medium text-foreground/85">
                         {entry.name}
-                      </span>{" "}
+                      </span>{"\u00a0"}
                       <span className="tabular-nums text-muted-foreground">
                         {entry.level}
                         {entry.suffix ? ` ${entry.suffix}` : ""}
@@ -175,7 +175,7 @@ export function SpellCard({
               )}
 
               {domainLevelEntries.length > 0 && (
-                <div className="line-clamp-2 break-words">
+                <div className="line-clamp-2 break-keep wrap-anywhere">
                   <span className="mr-1.5 text-muted-foreground/75">
                     {tScope("labels.domains")}
                   </span>
@@ -183,7 +183,7 @@ export function SpellCard({
                     <Fragment key={entry.key}>
                       <span className="font-medium text-foreground/85">
                         {entry.name}
-                      </span>{" "}
+                      </span>{"\u00a0"}
                       <span className="tabular-nums text-muted-foreground">
                         {entry.level}
                         {entry.suffix ? ` ${entry.suffix}` : ""}

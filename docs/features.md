@@ -174,6 +174,9 @@ components, mechanics, and related spell references.
 
 Current behavior:
 
+- hover, focus or tap a dotted class or domain name to see confirmed publications,
+  including variant and reprint labels. PHB core classes and entries without
+  confirmed sources stay plain. Levels remain readable while sources load or fail.
 - invalid ids return a bad-request error
 - missing spell ids return not found
 - Chinese content overlays are applied when available

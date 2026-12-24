@@ -154,11 +154,52 @@ describe("buildLevelSourceIndex", () => {
     ]);
 
     // Domain sources sort by publicationDisplayOrder (PHB before SC).
-    expect(index.domains.get(3)).toEqual([
-      { rulebook: phb },
-      { rulebook: sc },
-    ]);
+    expect(index.domains.get(3)).toEqual([{ rulebook: phb }, { rulebook: sc }]);
     expect(index.domains.get(40)).toEqual([{ rulebook: sc }]);
+  });
+
+  it("uses a verified label only for supported rows and prefers the live catalog", () => {
+    const source = {
+      rulebookId: 63,
+      siteSpellCount: 0,
+      classSources: {
+        coverage: "bounded-candidates",
+        inventoryComplete: false,
+        handoffRevision: "sample",
+        excludedCandidateCount: 0,
+        uncertainCandidateCount: 0,
+        supported: [
+          {
+            classId: 70,
+            variantId: 1,
+            name: "Sample",
+            slug: "sample",
+            prestige: true,
+            listKind: "spells",
+            relation: "class-entry",
+          },
+        ],
+      },
+    } satisfies PublicationStats;
+    const catalog = makeRulebook(63, "New", "Catalog title", 5);
+    expect(buildLevelSourceIndex([source], []).classes.get(70)).toEqual([
+      {
+        relation: "class-entry",
+        rulebook: expect.objectContaining({
+          id: 63,
+          abbr: "Du",
+          name: "Dungeonscape",
+        }),
+      },
+    ]);
+    expect(buildLevelSourceIndex([source], [catalog]).classes.get(70)).toEqual([
+      { rulebook: catalog, relation: "class-entry" },
+    ]);
+    expect(
+      buildLevelSourceIndex([{ ...source, rulebookId: 999 }], rulebooks).classes
+        .size,
+    ).toBe(0);
+    expect(buildLevelSourceIndex([source], undefined).classes.size).toBe(0);
   });
 
   it("returns empty maps when stats or rulebooks are absent", () => {

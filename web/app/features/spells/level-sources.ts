@@ -2,15 +2,22 @@ import type {
   PublicationClassSource,
   PublicationStats,
   Rulebook,
+  RulebookMin,
 } from "@dnd/contracts";
 
-// PHB core 11 CharacterClass IDs stay unannotated by design.
-export const PHB_CORE_CLASS_IDS = new Set([
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-]);
+import { phbClasses } from "~/bootstrap/class-scope";
+
+// /rulebooks lists selectable books with spells. A confirmed source can
+// still refer to a book without spells. Keep this label local to detail.
+const dungeonscape: RulebookMin = {
+  id: 63,
+  abbr: "Du",
+  displayAbbr: "Dungeonscape",
+  name: "Dungeonscape",
+};
 
 export type LevelPublicationSource = {
-  rulebook: Rulebook;
+  rulebook: RulebookMin;
   relation?: PublicationClassSource["relation"];
 };
 
@@ -60,11 +67,13 @@ export function buildLevelSourceIndex(
   const classesRaw = new Map<number, Map<number, LevelPublicationSource>>();
   const domainsRaw = new Map<number, Map<number, LevelPublicationSource>>();
 
-  if (!stats?.length || !rulebooks?.length) {
+  if (!stats?.length || !rulebooks) {
     return { classes: new Map(), domains: new Map() };
   }
 
-  const rulebookById = new Map<number, Rulebook>();
+  const rulebookById = new Map<number, RulebookMin>([
+    [dungeonscape.id, dungeonscape],
+  ]);
   for (const rulebook of rulebooks) {
     rulebookById.set(rulebook.id, rulebook);
   }
@@ -75,7 +84,7 @@ export function buildLevelSourceIndex(
 
     if (stat.classSources?.coverage === "bounded-candidates") {
       for (const source of stat.classSources.supported) {
-        if (PHB_CORE_CLASS_IDS.has(source.classId)) continue;
+        if (phbClasses.has(source.classId)) continue;
         let byRulebook = classesRaw.get(source.classId);
         if (!byRulebook) {
           byRulebook = new Map();

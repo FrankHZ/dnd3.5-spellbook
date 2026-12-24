@@ -8,7 +8,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { getPublicationAbbr } from "~/features/publications/publication-groups";
 import { useMetaNames } from "~/i18n/hooks/useMetaNames";
 import { useRulebookDisplay } from "~/i18n/hooks/useRulebookDisplay";
 import {
@@ -73,7 +72,7 @@ function LevelSourceTrigger({
             event.preventDefault();
           }
         }}
-        className="w-64 max-h-[var(--radix-tooltip-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto border bg-popover p-2.5 text-popover-foreground shadow-md [&_svg]:hidden!"
+        className="w-64 wrap-anywhere max-h-[var(--radix-tooltip-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto border bg-popover p-2.5 text-popover-foreground shadow-md [&_svg]:hidden!"
       >
         <p className="text-xs font-semibold text-popover-foreground">{name}</p>
         <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -81,8 +80,8 @@ function LevelSourceTrigger({
         </p>
         <ul className="mt-1.5 space-y-1">
           {sources.map(({ rulebook, relation }) => {
-            const abbr = getPublicationAbbr(rulebook);
             const display = rulebookDisplay(rulebook);
+            const abbr = display.sourceAbbr.trim() || display.abbr;
             const showFullName = display.name && display.name !== abbr;
             const relationLabel =
               relation === "reprint"
@@ -95,7 +94,7 @@ function LevelSourceTrigger({
                 key={rulebook.id}
                 className="flex items-baseline gap-1.5 text-xs leading-4"
               >
-                <span className="shrink-0 font-mono font-semibold text-[var(--app-binding-strong)]">
+                <span className="max-w-1/2 font-mono font-semibold text-[var(--app-binding-strong)]">
                   {abbr}
                 </span>
                 <span className="min-w-0 break-words text-popover-foreground">
@@ -133,33 +132,31 @@ function LevelEntryList({ entries }: { entries: readonly LevelEntryItem[] }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm leading-5">
       {entries.map((entry, index) => (
-        <span
-          key={entry.key}
-          className="inline-flex max-w-full flex-wrap items-baseline gap-x-1"
-        >
-          {entry.sources.length > 0 ? (
-            <LevelSourceTrigger name={entry.name} sources={entry.sources} />
-          ) : (
-            <span className="font-medium text-foreground">{entry.name}</span>
-          )}
-          <span className="whitespace-nowrap">
-            <span className="font-medium tabular-nums text-muted-foreground">
+        <span key={entry.key} className="max-w-full wrap-anywhere">
+          <span className="inline-flex max-w-full items-end gap-x-1 align-bottom">
+            {entry.sources.length > 0 ? (
+              <LevelSourceTrigger name={entry.name} sources={entry.sources} />
+            ) : (
+              <span className="font-medium text-foreground">{entry.name}</span>
+            )}
+            <span className="shrink-0 font-medium tabular-nums text-muted-foreground">
               {entry.level}
             </span>
-            {entry.suffix ? (
-              <span className="ml-1 text-xs text-muted-foreground">
-                {entry.suffix}
-              </span>
-            ) : null}
-            {index < entries.length - 1 ? (
-              <span
-                aria-hidden="true"
-                className="ml-2 select-none text-muted-foreground/45"
-              >
-                ·
-              </span>
-            ) : null}
           </span>
+          {entry.suffix && (
+            <span className="text-xs text-muted-foreground">
+              {" "}
+              {entry.suffix}
+            </span>
+          )}
+          {index < entries.length - 1 && (
+            <span
+              aria-hidden="true"
+              className="ml-2 select-none text-muted-foreground/45"
+            >
+              {"\u2060"}·
+            </span>
+          )}
         </span>
       ))}
     </div>
@@ -174,10 +171,7 @@ export default function LevelsSection({ spell }: { spell: SpellDetailView }) {
 
   const sourceIndex = useMemo(
     () =>
-      buildLevelSourceIndex(
-        statsQuery.data?.items,
-        boot.rulebooks.data?.items,
-      ),
+      buildLevelSourceIndex(statsQuery.data?.items, boot.rulebooks.data?.items),
     [statsQuery.data?.items, boot.rulebooks.data?.items],
   );
 
