@@ -10,10 +10,23 @@ export const firstRevision = "4fe6e7bfa7b6f9ac872186e929610c7874130bf2";
 export const definitionRevision = "461fee58725510e731c3574e9507631c7a7a00ed";
 // https://github.com/FrankHZ/dnd3.5-spellbook/issues/804#issuecomment-8046744263
 export const reprintRevision = "0a2a26bdfbb45d0464bc3bce571ebf50a02f46f8";
-export const domainRevision = [
+// https://github.com/FrankHZ/dnd3.5-spellbook/issues/806#issuecomment-8047231766
+export const issue806Revision = "44efbc9c840fff912e0377c48b3fdfd7839045f6";
+// https://github.com/FrankHZ/dnd3.5-spellbook/issues/807#issuecomment-8047206854
+export const issue807Revision = "5f26d450d4ef30483dd148eec031c6f5f1ff2063";
+// https://github.com/FrankHZ/dnd3.5-spellbook/issues/808#issuecomment-8047244795
+export const issue808Revision = "58b976ca9910608cba5a6e241e4fea26515edf5f";
+const secondRevision = [
   firstRevision,
   definitionRevision,
   reprintRevision,
+].join("+");
+
+export const domainRevision = [
+  secondRevision,
+  issue806Revision,
+  issue807Revision,
+  issue808Revision,
 ].join("+");
 
 type Pair = {
@@ -28,6 +41,10 @@ type Book = {
   slug: string;
   editionId: number;
 };
+
+function byPair(a: Pair, b: Pair) {
+  return a.rulebookId - b.rulebookId || a.domainId - b.domainId;
+}
 
 function candidate(dataRoot: string, issue: number, revision: string) {
   const file = `domain-sources/issue-${issue}/candidate.json`;
@@ -89,19 +106,43 @@ export function importDomainSources(
   for (const { domainId } of reprints.rows)
     assert(original.has(domainId), "Expected first-batch domain for reprint");
 
-  const books = [...first.books, ...definitions.books, ...reprints.books];
-  const extra = [...definitions.rows, ...reprints.rows];
-  const rows = [...first.rows, ...extra].sort(
-    (a, b) => a.rulebookId - b.rulebookId || a.domainId - b.domainId,
+  const third = [
+    candidate(dataRoot, 806, issue806Revision),
+    candidate(dataRoot, 807, issue807Revision),
+    candidate(dataRoot, 808, issue808Revision),
+  ];
+  assert.deepEqual(
+    third.map((input) => input.rows.length),
+    [10, 7, 5],
   );
+  const latest = third.flatMap((input) => input.rows);
+  const newIds = new Set(latest.map((r) => r.domainId));
+  assert.equal(newIds.size, 20, "Unexpected third-batch domain count");
+  for (const id of newIds)
+    assert(!original.has(id) && !added.has(id), "Expected third-batch domain");
+
+  const books = [
+    ...first.books,
+    ...definitions.books,
+    ...reprints.books,
+    ...third.flatMap((input) => input.books),
+  ];
+  const extra = [...definitions.rows, ...reprints.rows];
+  const secondRows = [...first.rows, ...extra].sort(byPair);
+  const rows = [...secondRows, ...latest].sort(byPair);
   assert.equal(
     new Set(rows.map((r) => `${r.rulebookId}:${r.domainId}`)).size,
     rows.length,
     "Duplicate domain pair",
   );
   assert.equal(
-    new Set(rows.map((r) => r.rulebookId)).size,
+    new Set(secondRows.map((r) => r.rulebookId)).size,
     14,
+    "Unexpected second-batch book count",
+  );
+  assert.equal(
+    new Set(rows.map((r) => r.rulebookId)).size,
+    22,
     "Unexpected book count",
   );
   const book = rules.prepare(
@@ -130,6 +171,11 @@ export function importDomainSources(
     id: 1,
     handoffRevision: firstRevision,
     pairCount: first.rows.length,
+  };
+  const second = {
+    id: 1,
+    handoffRevision: secondRevision,
+    pairCount: secondRows.length,
   };
   const marker = {
     id: 1,
@@ -174,13 +220,16 @@ export function importDomainSources(
       )
       .all();
     if (!imports.length && !saved.length) return "empty";
-    if (
-      (imports[0] as typeof previous | undefined)?.handoffRevision ===
-      firstRevision
-    ) {
+    const revision = (imports[0] as typeof marker | undefined)?.handoffRevision;
+    if (revision === firstRevision) {
       assert.deepEqual(imports, [previous], "Unexpected first import");
       assert.deepEqual(saved, first.rows, "First mappings differ");
       return "previous";
+    }
+    if (revision === secondRevision) {
+      assert.deepEqual(imports, [second], "Unexpected second import");
+      assert.deepEqual(saved, secondRows, "Second mappings differ");
+      return "second";
     }
     assert.deepEqual(imports, [marker], "Unexpected domain import");
     assert.deepEqual(saved, rows, "Domain mappings differ");
@@ -197,14 +246,19 @@ export function importDomainSources(
       const total = () =>
         content.prepare("SELECT total_changes()").pluck().get() as number;
       const start = total();
-      const pending = state === "previous" ? extra : rows;
+      const pending =
+        state === "second"
+          ? latest
+          : state === "previous"
+            ? [...extra, ...latest]
+            : rows;
       const insert = content.prepare(
         "INSERT INTO DomainSourceMapping (rulebookId,domainId,name,slug) VALUES (@rulebookId,@domainId,@name,@slug)",
       );
       for (const row of pending) insert.run(row);
       content
         .prepare(
-          state === "previous"
+          state !== "empty"
             ? "UPDATE DomainSourceImport SET handoffRevision=@handoffRevision,pairCount=@pairCount WHERE id=@id"
             : "INSERT INTO DomainSourceImport (id,handoffRevision,pairCount) VALUES (@id,@handoffRevision,@pairCount)",
         )
