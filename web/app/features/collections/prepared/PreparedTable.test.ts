@@ -41,14 +41,16 @@ const haste = {
   name: "Haste",
 } as unknown as SpellItemView;
 
-const columns: PreparedEntry[][] = Array.from({ length: 10 }, () => []);
-columns[1] = [
+const columns = new Map<number, PreparedEntry[]>(
+  Array.from({ length: 10 }, (_, level) => [level, []]),
+);
+columns.set(1, [
   { entryId: "e1", spellId: 2, state: "used" },
-];
-columns[3] = [
+]);
+columns.set(3, [
   { entryId: "e2", spellId: 1, state: "ok" },
   { entryId: "e3", spellId: 1, state: "reserved" },
-];
+]);
 
 const byId = new Map<number, SpellItemView>([
   [1, fireball],
@@ -79,6 +81,26 @@ describe("PreparedTable", () => {
     expect(html).toContain("app-slot-used");
     expect(html).toContain("app-slot-reserved");
     expect(html).toContain("line-through");
+  });
+
+  it("shows an editable exception even when all standard levels are empty", () => {
+    const html = renderToStaticMarkup(
+      createElement(MemoryRouter, {}, createElement(PreparedTable, {
+        bookId: "prepared",
+        columns: new Map<number, PreparedEntry[]>([
+          [0, []],
+          [11, [{ entryId: "high", spellId: 1, state: "used" }]],
+        ]),
+        byId,
+        mode: "edit",
+        showEmptyLevels: false,
+      })),
+    );
+    expect(html).not.toContain("Level 0");
+    expect(html).toContain("prepared.level.out-of-range");
+    expect(html).toContain("prepared.level.correction");
+    expect(html).toContain("prepared.entry.edit-title");
+    expect(html).toContain("app-slot-used");
   });
 
   it("renders all ten levels when showEmptyLevels is true", () => {

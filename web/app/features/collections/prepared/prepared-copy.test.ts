@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SpellItemView } from "@dnd/contracts";
+import { buildPreparedColumns } from "./prepared-derivation";
 import type { PreparedEntry } from "~/storage/collections.type";
 import {
   buildDetailedPreparedTsv,
@@ -116,7 +117,7 @@ describe("prepared copy helpers", () => {
     });
 
     const tsv = buildSimplePreparedTsv({
-      columns: entries,
+      columns: new Map(entries.entries()),
       byId: new Map([[1, spell(1, "Magic Missile", 1)]]),
       getVisibleName: (s) => s.name,
     });
@@ -161,6 +162,25 @@ describe("prepared copy helpers", () => {
     ]);
   });
 
+  it("copies exceptions with their actual level, adjustment and used count", () => {
+    const entries: PreparedEntry[] = [9, -2].map((levelAdj) => ({
+      entryId: String(levelAdj), spellId: 1, state: "used",
+      metamagic: [{ key: "Custom", levelAdj }],
+    }));
+    const byId = new Map([[1, spell(1, "Spark", 1)]]);
+    const prefs = { selectedClassIds: [1], selectedDomainIds: [] };
+    const getVisibleName = (item: SpellItemView) => item.name;
+    const columns = buildPreparedColumns({ entries, spellsById: byId, ...prefs });
+    const simple = buildSimplePreparedTsv({ columns, byId, getVisibleName });
+    expect(simple.split("\n")[0]).toMatch(/Level 10 \(out of range\)\tLevel -1 \(out of range\)$/);
+    expect(simple.split("\n")[1]).toBe("\t".repeat(10) + "Spark\tSpark");
+    const detailed = buildDetailedPreparedTsv({
+      entries, byId, ...prefs, getVisibleName, aggregateRows: true,
+    });
+    expect(detailed).toContain("\t10\t1\t1\tSpark\tCustom (+9)\t9\t");
+    expect(detailed).toContain("\t-1\t1\t1\tSpark\tCustom (-2)\t-2\t");
+  });
+
   it("rejects header-only or incomplete copy output", () => {
     const columns: PreparedEntry[][] = Array.from({ length: 10 }, () => []);
     const entry: PreparedEntry = {
@@ -174,7 +194,7 @@ describe("prepared copy helpers", () => {
     expect(hasPreparedCopyRows("Level 0\tLevel 1\n\t")).toBe(false);
     expect(() =>
       buildSimplePreparedTsv({
-        columns,
+        columns: new Map(columns.entries()),
         byId: new Map(),
         getVisibleName: (s) => s.name,
       }),
