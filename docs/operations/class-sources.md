@@ -178,78 +178,105 @@ evidence and reproduction example.
 
 ## Accepted Mapping Import
 
-`npm run -w data-tools class-sources:import -- --rules-db <file> --content-db <file>`
-authenticates the fixed accepted #619 base at private Git revision
-`efe2083c0f5049aabce561517f3f02b9901ba07b`, then composes only the five
-[#632 accepted relationships](https://github.com/FrankHZ/dnd3.5-spellbook/issues/632#issuecomment-6217702823)
-from `c9d87c0395db76b9596fba9648566fd79a4eacf3`, with publisher evidence catalog
-at `3df7edb72b19a57fb9e4a7c897ebf4745bd03465`. Historical input files are
-unchanged. Proposal labels in those immutable files are not acceptance: the
-fixed main-gate receipt and exact five-key selection authorize this combination.
-No caller-selected revision or arbitrary proposal input is supported.
+Run the two checks separately from the checkout root. Both default to readonly
+and require existing files. Relative DB paths resolve from the checkout root
+even from `data-tools` (omit `-w data-tools` there). Use the independent private
+Git checkout selected by `DATA_REPO_PATH`. Never supply app-state.
 
-The loader reads committed old handoff/classes/dispositions and new
-nine-disposition/five-delta/catalog files, compares working text (allowing Git
-CRLF conversion), and validates stable version/class/book IDs, names, page leads,
-edition and the complete frozen version-key set against readonly rules. It
-returns an immutable authenticated in-memory handoff. No composed private file,
-CHM corpus, original books or source QA rerun is needed.
+```powershell
+npm run -w data-tools class-sources:import -- --rules-db <rules> --content-db <content>
+npm run -w data-tools class-sources:import -- --rules-db <rules> --content-db <content> --ardent
+```
 
-The default check opens both DBs readonly and performs no implicit migration.
-`state: before` / `wouldChange: true` reports either an empty mapping (including
-missing schema) or the exact accepted predecessor; `predecessor` distinguishes
-`empty`, `previous` and `after`. Apply requires the maintained content migration
-and separate operator write authorization:
+The first command owns only `ClassSourceImport` and `ClassSourceMapping`.
+The second owns only the isolated Ardent relationship described below.
+Neither runs migrations. Each reports `state`, `wouldChange` and `changed`.
+An exact result returns `after` and writes nothing on repeat.
 
-- Empty migrated mapping: insert all 84 dispositions and new acceptance metadata.
-- Exact old mapping: update only variant IDs **76, 79, 974, 977, 979**, plus
-  `ClassSourceImport` revision/source authority metadata. The other 79 rows,
-  including evidence JSON, remain exact.
-- Exact new mapping: repeat writes nothing, including metadata.
+### Publication identity
 
-Before either write path, the importer validates every predecessor row and its
-metadata again inside its immediate transaction. It verifies the complete
-result before commit. A statement or postcondition failure rolls the whole
-transaction back, leaving the exact predecessor available for retry after the
-failure is resolved. Partial schema, unbound rows, foreign metadata/revisions,
-partial or tampered old/new rows and stale inputs are rejected. The old handoff
-cannot downgrade a new mapping; reverting code is not a mapping recovery step.
-A future transition or recovery requires its own reviewed boundary.
+The loader checks committed Git text against working files (allowing CRLF),
+then validates the complete frozen set of 84 version keys, class and book IDs,
+class names, slugs, prestige flags, edition and page leads against readonly
+rules. There is no revision override.
+Three fixed handoffs establish the mapping.
 
-The two MH versions retain `reprint` relations. The other three additions use
-publisher TOC, official errata and edition context as permitted in the accepted
-[source investigation](../reports/class-source-gaps-632.md), not full class-text
-QA. New row evidence records the external authority, acceptance receipt, fixed
-revisions, locators, limitations and the previous source record. It does not
-label external evidence as CHM-derived. Import-level `sourceRevision` records
-both the original CHM authority and external publisher evidence/acceptance;
-the old predecessor retains its original CHM-only metadata.
+- #619 base at `efe2083c0f5049aabce561517f3f02b9901ba07b`.
+- [Five accepted #632 relationships](https://github.com/FrankHZ/dnd3.5-spellbook/issues/632#issuecomment-6217702823)
+  at `c9d87c0395db76b9596fba9648566fd79a4eacf3`, using the publisher catalog
+  at `3df7edb72b19a57fb9e4a7c897ebf4745bd03465`. Preserve both MH reprints.
+- [Four #781 user decisions](https://github.com/FrankHZ/dnd3.5-spellbook/issues/781)
+  at `d21381f9074994129c3d0a6f90499bf9a378e32d`. These accept publication
+  association only. Historical proposals, CHM evidence, publisher locators
+  and the [earlier investigation's limitations](../reports/class-source-gaps-632.md)
+  remain explicit. No complete class text or rules QA is implied.
 
-`ClassSourceMapping` / `ClassSourceImport` remain additive content overlays,
-outside generated spell tables. Canonical spell builds, Chinese overlays,
-summaries, relationships, search, rules and app-state are untouched. Preserve
-these tables in normal normalized-content import; a fresh content DB requires
-the mapping step again. No FTS rebuild is needed for this metadata overlay.
-Relative DB paths resolve from this checkout root, from either root or
-`data-tools` cwd; `DATA_REPO_PATH` selects the independent private Git inputs.
-The CLI preserves rules/content alias, app-state filename and content-role guards.
-`--apply` remains an explicit operation, never permission by itself.
+| Class | Book, class and variant key | Evidence alongside the DB variant |
+| --- | --- | --- |
+| Mystic | `98:37:26` | Designer interview for product and edition context only |
+| Hathran | `22:462:669` | Chapter 3 revision and table reference. Errata lead unverified |
+| Jester | `109:861:975` | Publisher class and table listings |
+| Sha'ir | `109:864:978` | Publisher listings. Nearby gen errata do not name the class |
 
-The accepted result has **69 supported relationships / 65 supported classes**,
-11 exclusions and four uncertainties, within **69 candidate classes / 84 version
-leads**. Previously activated DBs continue exposing the old 64/11/9 state until
-an independently authorized apply. Publication stats exposes only positive
-relationships and aggregate coverage/counts, including explicit `reprint` DTO
-relations and localized names with canonical fallback; private evidence stays
-internal. Coverage never certifies all classes in a book and
-`inventoryComplete` remains false. Existing `/api/classes` spell-availability
-filtering, browse/search and selected class behavior are independent of this
-source mapping.
+An empty migrated overlay receives all 84 rows. A missing mapping schema can
+be checked as empty but requires the maintained migration before apply.
+The exact #619 state (`original`) advances nine rows. The exact #632 state
+(`previous`) advances only variants 26, 669, 975 and 978, preserving all other
+80 rows including evidence. Import metadata advances with the rows. The
+immediate transaction rechecks the predecessor and validates the complete
+result. Foreign metadata, mixed or edited rows, partial schema and downgrades
+are rejected. The result is 73 supported relationships for 69 classes, 11
+exclusions and zero uncertainties within this bounded inventory.
 
-Run `npm run -w data-tools class-sources:import:test` for fixed-input synthetic
-identity/acceptance, empty/old/new state, transaction recheck/rollback, exact
-79-row preservation, no-op, stale state, downgrade and CLI root/package guards.
-`npm run -w server test -- --run tests/publication-stats-upgrade.test.ts tests/publication-stats.test.ts tests/classes.test.ts`
-checks actual imported HTTP output and unchanged spell/class consumers. Build
-contracts before consumer validation after DTO changes. These checks use only
-isolated synthetic databases; operator application and deployment remain separate.
+`/api/rulebooks/publication-stats` returns public relationships and counts,
+keeps `inventoryComplete` false and omits private evidence. Spell availability
+is independent of publication identity. With source restrictions enabled,
+known classes outside the selected publications are filtered by the existing
+class scope. A newly generated content DB still requires the mapping import.
+
+### Isolated Ardent relationship
+
+`--ardent` authenticates the separate correction at the same #781 revision.
+It requires exactly one working copy of the pending or archived applied input,
+matching the original pending Git text. The preflight binds spell 2378,
+its book and edition, class 21, level 4, empty extra, source row 4548 and
+the other eight classes. It compares all class entries for this spell and
+all Ardent memberships across the three representations. Mixed states fail.
+
+Apply requires file-backed rules and content with DELETE journals and FULL
+or stronger synchronous mode. The tool never switches journal modes. It
+attaches content to rules and rechecks both in one immediate transaction.
+It deletes one row each from `dnd_spellclasslevel`, `idx_spell_class_level`
+and `SpellListEntry`, checks the change count and verifies the exact result
+before commit. The class, spell, other memberships, domains, text, summaries,
+build provenance and FTS remain intact. The class list uses the rules index
+even with normalized spell reads. Both databases must be activated together.
+
+### Activation and recovery
+
+1. Follow the [DB handoff workflow](db-content-workflow.md). Require independent
+   acceptance, explicit operator authorization for the intended writes and
+   a successful isolated rehearsal. Quiesce consumers and preserve a matched
+   backup of both DBs and the corresponding manifest and private revision.
+2. Run both checks. Append `--apply` separately to the mapping command and
+   then to the Ardent command. Rerun both checks and verify the publication,
+   class, browse, search and detail consumers before serving traffic.
+3. A failed transaction rolls back its own step. If the mapping already
+   committed, confirm both states and retry the pending step after resolving
+   the failure. For unexpected partial state or full rollback, restore the
+   matched backup set offline, verify both checks and repeat the rehearsal.
+   Reverting code alone cannot restore rows.
+4. After authorized activation, archive the unchanged correction and refresh
+   and verify the rules manifest under the normal handoff process. Its SQL
+   and JSONL scan does not validate this dedicated JSON decision. Retain the
+   separate `--ardent` check. Future full builds must use corrected rules and
+   fresh inputs. Never replay old normalized artifacts to repair a mismatch.
+   This targeted correction preserves historical generation metadata.
+   Deployment requires separate authorization.
+
+Portable verification from the root uses `npm run -w data-tools class-sources:import:test`
+and `node --import tsx data-tools/src/class-sources/closeout-tests.ts`.
+Both are included in `npm run test:data-tools`. After `npm run ci:prepare`
+and `npm run build:server`, run
+`npm run -w server test -- --run tests/class-source-closeout.test.ts tests/publication-stats-upgrade.test.ts tests/publication-stats.test.ts tests/classes.test.ts`.
+These use disposable synthetic SQLite fixtures.

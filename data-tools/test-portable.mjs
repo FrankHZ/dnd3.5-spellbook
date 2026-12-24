@@ -70,6 +70,7 @@ const files = [
   "src/dice-intake/closeout-overlay-portable-tests.ts",
   "src/class-sources/portable-tests.ts",
   "src/class-sources/import-tests.ts",
+  "src/class-sources/closeout-tests.ts",
 ];
 
 // These scripts change cwd, set DB URLs, spawn npm, and report async failures
