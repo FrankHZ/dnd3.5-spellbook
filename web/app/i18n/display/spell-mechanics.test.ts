@@ -210,7 +210,72 @@ describe("spell mechanic display", () => {
     ).toBe("1轮/等级（可解除）");
   });
 
-  it("formats save and resistance qualifiers without relying on English text", () => {
+  it.each([
+    [
+      "savingThrow",
+      "None and Will negates (object)",
+      "will",
+      "无豁免与意志豁免（通过则无效，物体）",
+    ],
+    ["savingThrow", "None or Reflex half; see text", "reflex", "无豁免，或反射豁免减半（见正文）"],
+    ["savingThrow", "None (see text)", "none_see_text_note", "无（见正文）"],
+    ["savingThrow", "Will disbelief", "will", "意志，通过则识破"],
+    [
+      "savingThrow",
+      "Will disbelief (if interacted with)",
+      "will_disbelief_interaction",
+      "互动时，意志豁免通过则识破",
+    ],
+    [
+      "savingThrow",
+      "Will half (harmless); see text",
+      "will_half_harmless_see_text",
+      "意志，减半（无害，见正文）",
+    ],
+    ["spellResistance", "No and Yes (object)", "no", "不可用与可用（物体）"],
+    [
+      "spellResistance",
+      "Yes (harmless); see text",
+      "yes_harmless_see_text",
+      "可用（无害，见正文）",
+    ],
+  ] as const)("preserves the whole %s phrase %s", (field, text, category, expected) => {
+    const raw = text.toUpperCase();
+    const value = facet({ category, amount: null, unit: null, normalizedText: text });
+    const options = { field, raw, t, language: "zh", facet: value };
+    expect(getSpellMechanicDisplayValue(options)).toBe(expected);
+    expect(getSpellMechanicDisplayValue({ ...options, language: "en" })).toBe(text);
+    expect(getSpellMechanicDisplayValue({ ...options, facet: undefined })).toBe(raw);
+    for (const displayCoverage of ["partial", "review"] as const) {
+      expect(
+        getSpellMechanicDisplayValue({
+          ...options,
+          facet: { ...value, displayCoverage },
+        }),
+      ).toBe(raw);
+    }
+  });
+
+  it.each([
+    ["savingThrow", "will", "Will negates only on entry"],
+    ["savingThrow", "will", "Will negates (harmless)"],
+    ["savingThrow", "none", "No; see text"],
+    ["spellResistance", "no", "None; see text"],
+    ["spellResistance", "yes", "Yes or no (object)"],
+    ["spellResistance", "yes", "Yes (object)"],
+  ] as const)("keeps %s raw when %s cannot express %s", (field, category, raw) => {
+    expect(
+      getSpellMechanicDisplayValue({
+        field,
+        raw,
+        t,
+        language: "zh",
+        facet: facet({ category, normalizedText: raw, flags: {} }),
+      }),
+    ).toBe(raw);
+  });
+
+  it("formats simple saves and resistance when flags cover the whole value", () => {
     expect(
       getSpellMechanicDisplayValue({
         field: "savingThrow",
@@ -242,6 +307,26 @@ describe("spell mechanic display", () => {
       }),
     ).toBe("不可用");
   });
+
+  it.each(["object, harmless", "harmless, object"])(
+    "retains both simple notes in either order: %s",
+    (notes) => {
+      const raw = "Yes (" + notes + ")";
+      expect(
+        getSpellMechanicDisplayValue({
+          field: "spellResistance",
+          raw,
+          t,
+          language: "zh",
+          facet: facet({
+            category: "yes",
+            normalizedText: raw,
+            flags: { object: true, harmless: true },
+          }),
+        }),
+      ).toBe("可用（无害、物体）");
+    },
+  );
 
   it("uses normalized English only for complete facets", () => {
     expect(

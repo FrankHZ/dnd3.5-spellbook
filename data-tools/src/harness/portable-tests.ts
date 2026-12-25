@@ -837,6 +837,40 @@ const tests: TestCase[] = [
     },
   },
   {
+    name: "complete save and resistance phrases keep the stored filter buckets",
+    run: () => {
+      for (const [field, text, category] of [
+        ["saving_throw", "None; see text", "special"],
+        ["saving_throw", "None (see text)", "special"],
+        ["saving_throw", "Will disbelief (if interacted with)", "will"],
+        ["saving_throw", "None or Reflex half; see text", "reflex"],
+        ["saving_throw", "None and Will negates (object)", "will"],
+        ["saving_throw", "Fortitude partial; see text", "fortitude"],
+        ["spell_resistance", "No and Yes (object)", "no"],
+        ["spell_resistance", "Yes (harmless); see text", "yes"],
+      ] as const) {
+        const value = normalizeMechanicValue(field, text.toUpperCase());
+        assert.equal(value.normalizedText, text);
+        assert.equal(value.category, category);
+        assert.equal(value.displayCoverage, "complete");
+        assert.equal(value.issueCode, null);
+        assert.deepEqual(validateMechanicDisplayValue(value), []);
+        assert.equal(normalizeMechanicValue(field, text + " on entry").normalizedText, null);
+      }
+      for (const [field, raw] of [
+        ["saving_throw", "No; see text"],
+        ["saving_throw", "None or Will negates (object)"],
+        ["saving_throw", "Will disbelief (if touched)"],
+        ["saving_throw", "Fortitude partial; see text below"],
+        ["spell_resistance", "None; see text"],
+        ["spell_resistance", "No or Yes (object)"],
+        ["spell_resistance", "Yes (object); see text"],
+      ] as const) {
+        assert.equal(normalizeMechanicValue(field, raw).normalizedText, null);
+      }
+    },
+  },
+  {
     name: "mechanics display coverage requires full grammar consumption",
     run: () => {
       const completeDuration = normalizeMechanicValue(
