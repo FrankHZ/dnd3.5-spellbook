@@ -89,6 +89,82 @@ describe("spell mechanic display", () => {
     },
   );
 
+  it.each([
+    ["Concentration, up to 1 round/level (D)", "专注，最长1轮/等级（可解除）"],
+    ["Concentration + 1 round/level", "专注，另加1轮/等级"],
+    [
+      "Concentration (maximum of 1 round/level) plus 1 round",
+      "专注（最长1轮/等级），另加1轮",
+    ],
+    [
+      "Concentration, up to 1 round/level + 1 round",
+      "专注（最长1轮/等级），另加1轮",
+    ],
+    ["1 round/2 levels", "每2个等级1轮"],
+    ["1 round/3 levels", "每3个等级1轮"],
+    ["1d4+1 rounds", "1d4+1轮"],
+    [
+      "1 hour/level (D) or until discharged",
+      "1小时/等级（可解除），或直至耗散",
+    ],
+    ["1 hour/level (D) or until expended", "1小时/等级（可解除），或直至耗尽"],
+    ["1 round/level, or until discharged", "1轮/等级，或直至耗散"],
+    [
+      "Permanent until triggered, then 1 round/level",
+      "永久（直至触发），之后持续1轮/等级",
+    ],
+    ["1 round/level (D); see text", "1轮/等级（可解除），见正文"],
+    ["One day/level (D)", "1天/等级（可解除）"],
+  ])("keeps all clauses of %s in the duration value", (text, expected) => {
+    const raw = text.toUpperCase();
+    const options = { field: "duration", raw, t, language: "zh" } as const;
+    const value = facet({ category: "duration_phrase", normalizedText: text });
+    expect(getSpellMechanicDisplayValue({ ...options, facet: value })).toBe(
+      expected,
+    );
+    expect(
+      getSpellMechanicDisplayValue({
+        ...options,
+        facet: value,
+        language: "en",
+      }),
+    ).toBe(text);
+    expect(getSpellMechanicDisplayValue({ ...options, facet: undefined })).toBe(
+      raw,
+    );
+    for (const displayCoverage of ["partial", "review"] as const) {
+      expect(
+        getSpellMechanicDisplayValue({
+          ...options,
+          facet: { ...value, displayCoverage },
+        }),
+      ).toBe(raw);
+    }
+  });
+
+  it.each([
+    ["range", "close", "Close (25 ft + 5 ft / level)"],
+    ["range", "medium", "Medium or touch"],
+    ["duration", "concentration", "Concentration, up to 4 turns"],
+    ["duration", "timed", "1 round/4 levels"],
+    ["duration", "permanent", "Permanent until triggered twice"],
+  ] as const)("keeps unknown %s wording under %s", (field, category, raw) => {
+    expect(
+      getSpellMechanicDisplayValue({
+        field,
+        raw,
+        t,
+        language: "zh",
+        facet: facet({
+          category,
+          normalizedText: raw,
+          amount: 1,
+          unit: "round",
+        }),
+      }),
+    ).toBe(raw);
+  });
+
   it("keeps unfamiliar compound ranges even when classified as personal", () => {
     const raw = "Personal or another range";
     expect(

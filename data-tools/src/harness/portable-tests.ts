@@ -802,6 +802,57 @@ const tests: TestCase[] = [
     },
   },
   {
+    name: "duration phrases keep the original filter bucket and require every clause",
+    run: () => {
+      for (const [text, category] of [
+        ["Stance", "special"],
+        ["End of turn", "special"],
+        ["One day/level (D)", "special"],
+        ["Instantaneous; see text", "instantaneous"],
+        ["1 round/3 levels", "timed"],
+        ["1d4+1 rounds", "timed"],
+        ["1 hour/level (D) or until expended", "timed"],
+        ["Permanent until triggered, then 1 round/level", "permanent"],
+        ["Concentration, up to 1 round/level + 1 round", "concentration"],
+      ] as const) {
+        const value = normalizeMechanicValue("duration", text.toUpperCase());
+        assert.equal(value.displayCoverage, "complete");
+        assert.equal(value.issueCode, null);
+        assert.equal(value.category, category);
+        assert.equal(value.normalizedText, text);
+        assert.equal(normalizeMechanicValue("duration", text + " unless interrupted").normalizedText, null);
+      }
+      const timed = normalizeMechanicValue("duration", "1 hour/level (D) or until discharged");
+      assert.equal(timed.flags.dismissible, true);
+      assert.equal(timed.flags.discharge, true);
+      for (const raw of ["1 round/4 levels", "1d4+2 rounds", "Permanent until triggered, then 2 rounds"]) {
+        assert.equal(normalizeMechanicValue("duration", raw).normalizedText, null);
+      }
+    },
+  },
+  {
+    name: "range aliases preserve the exact increment and denominator",
+    run: () => {
+      for (const [raw, category] of [
+        ["Close (25 ft + 5 ft / 2 levels)", "close"],
+        ["Close (25ft. + 5ft./2 levels)", "close"],
+        ["Medium (100 ft + 10 ft / level)", "medium"],
+      ] as const) {
+        assert.deepEqual(normalizeMechanicValue("range", raw), normalizeMechanicValue("range", category));
+        assert.equal(normalizeMechanicValue("range", raw + " or touch").normalizedText, null);
+      }
+      for (const raw of [
+        "Close (25 ft + 5 ft / level)",
+        "Close (25ft. + 5ft./3 levels)",
+        "Medium (100 ft + 15 ft / level)",
+      ]) {
+        const value = normalizeMechanicValue("range", raw);
+        assert.equal(value.displayCoverage, "partial");
+        assert.equal(value.normalizedText, null);
+      }
+    },
+  },
+  {
     name: "mechanics display coverage requires full grammar consumption",
     run: () => {
       const completeDuration = normalizeMechanicValue(
@@ -835,7 +886,7 @@ const tests: TestCase[] = [
 
       const partialDuration = normalizeMechanicValue(
         "duration",
-        "1 round/level or until discharged",
+        "1 round/level or until discharged by the caster",
       );
       assert.equal(partialDuration.category, "timed");
       assert.equal(partialDuration.displayCoverage, "partial");

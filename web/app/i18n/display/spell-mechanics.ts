@@ -7,8 +7,10 @@ export type SpellMechanicField = keyof SpellMechanicDetailMetadata;
 
 export type SpellMechanicDisplayTranslator = (
   key: string,
-  options: { defaultValue: string; ns: "spell-mechanic-vocabulary" } &
-    Record<string, string | number>,
+  options: { defaultValue: string; ns: "spell-mechanic-vocabulary" } & Record<
+    string,
+    string | number
+  >,
 ) => string;
 
 type DisplayOptions = {
@@ -42,6 +44,67 @@ const DISPLAY_PHRASES: Partial<
     ["Cone-shaped burst", "cone-shaped-burst"],
     ["Cone-shaped emanation", "cone-shaped-emanation"],
   ]),
+  duration: new Map([
+    ["Concentration + 1 round/level", "concentration-plus-round-per-level"],
+    ["Concentration, up to 1 round/level", "concentration-round-limit"],
+    [
+      "Concentration, up to 1 round/level (D)",
+      "concentration-round-limit-dismissible",
+    ],
+    [
+      "Concentration (maximum of 1 round/level) plus 1 round",
+      "concentration-round-limit-plus-round",
+    ],
+    [
+      "Concentration, up to 1 round/level + 1 round",
+      "concentration-round-limit-plus-round",
+    ],
+    [
+      "Concentration, up to 10 min./level (D)",
+      "concentration-ten-minute-limit-dismissible",
+    ],
+    ["One day/level", "day-per-level"],
+    ["One day/level (D)", "day-per-level-dismissible"],
+    ["End of turn", "end-of-turn"],
+    [
+      "1 hour/level (D) or until discharged",
+      "hour-per-level-dismissible-or-discharged",
+    ],
+    [
+      "1 hour/level (D) or until expended",
+      "hour-per-level-dismissible-or-expended",
+    ],
+    ["1 hour/level or until discharged", "hour-per-level-or-discharged"],
+    ["Instantaneous; see text", "instantaneous-see-text"],
+    ["1 minute/level or until discharged", "minute-per-level-or-discharged"],
+    ["Permanent; see text", "permanent-see-text"],
+    ["Permanent until discharged", "permanent-until-discharged"],
+    [
+      "Permanent until discharged (D)",
+      "permanent-until-discharged-dismissible",
+    ],
+    ["Permanent until triggered", "permanent-until-triggered"],
+    [
+      "Permanent until triggered, then 1 round/level",
+      "permanent-until-triggered-then-round-per-level",
+    ],
+    ["1d4+1 rounds", "random-rounds"],
+    ["1 round/level (D); see text", "round-per-level-dismissible-see-text"],
+    ["1 round/level or until discharged", "round-per-level-or-discharged"],
+    ["1 round/level, or until discharged", "round-per-level-or-discharged"],
+    [
+      "1 round/level or until discharged (D)",
+      "round-per-level-or-discharged-dismissible",
+    ],
+    ["1 round/level; see text", "round-per-level-see-text"],
+    ["1 round/3 levels", "round-per-three-levels"],
+    ["1 round/2 levels", "round-per-two-levels"],
+    ["Stance", "stance"],
+    [
+      "10 minutes/level or until discharged",
+      "ten-minutes-per-level-or-discharged",
+    ],
+  ]),
   range: new Map([
     ["Melee attack", "melee-attack"],
     ["Personal or touch", "personal-or-touch"],
@@ -57,13 +120,13 @@ const ACTION_CATEGORIES = new Set([
   "full_round_action",
 ]);
 
-const SIMPLE_RANGE_CATEGORIES = new Set([
-  "personal",
-  "touch",
-  "close",
-  "medium",
-  "long",
-  "unlimited",
+const SIMPLE_RANGES = new Map([
+  ["personal", "Personal"],
+  ["touch", "Touch"],
+  ["close", "Close (25 ft. + 5 ft./2 levels)"],
+  ["medium", "Medium (100 ft. + 10 ft./level)"],
+  ["long", "Long (400 ft. + 40 ft./level)"],
+  ["unlimited", "Unlimited"],
 ]);
 
 const SIMPLE_DURATION_CATEGORIES = new Set([
@@ -156,10 +219,7 @@ function formatRange(
   facet: SpellMechanicDetailFacet,
   t: SpellMechanicDisplayTranslator,
 ) {
-  if (facet.category === "personal" && facet.normalizedText !== "Personal") {
-    return null;
-  }
-  if (SIMPLE_RANGE_CATEGORIES.has(facet.category)) {
+  if (SIMPLE_RANGES.get(facet.category) === facet.normalizedText) {
     return translate(t, `ranges.${keySegment(facet.category)}`, facet.category);
   }
   if (facet.category === "fixed") return formatAmountUnit(facet, t);
@@ -170,16 +230,31 @@ function formatDuration(
   facet: SpellMechanicDetailFacet,
   t: SpellMechanicDisplayTranslator,
 ) {
+  // A newer API may send a complete phrase this vocabulary does not know.
+  // Never shorten an unfamiliar value to its filter category.
+  const { amount, unit, category, normalizedText } = facet;
+  const suffix = hasFlag(facet, "dismissible") ? " (D)" : "";
   let value: string | null = null;
-  if (SIMPLE_DURATION_CATEGORIES.has(facet.category)) {
+  if (SIMPLE_DURATION_CATEGORIES.has(category)) {
+    if (normalizedText?.toLowerCase() !== (category + suffix).toLowerCase()) {
+      return null;
+    }
     value = translate(
       t,
       `durations.${keySegment(facet.category)}`,
       facet.category,
     );
-  } else if (facet.category === "timed") {
+  } else if (category === "timed") {
+    if (amount === null || !unit || !/^(round|minute|hour|day)$/.test(unit)) {
+      return null;
+    }
+    const perLevel = hasFlag(facet, "perLevel");
+    const base = `${amount} ${unit}${amount === 1 ? "" : "s"}`;
+    if (normalizedText !== base + (perLevel ? "/level" : "") + suffix) {
+      return null;
+    }
     value = formatAmountUnit(facet, t);
-    if (value && hasFlag(facet, "perLevel")) {
+    if (value && perLevel) {
       value = translate(t, "templates.per-level", `${value}/level`, { value });
     }
   }
