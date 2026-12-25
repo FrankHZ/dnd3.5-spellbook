@@ -203,6 +203,11 @@ Current behavior:
 - Spell Detail uses deterministic normalized English text for complete facets
   in English mode and formats the structured category, amount/unit, and flags
   through maintained Chinese vocabulary in Chinese mode
+- Target, area and effect use whole field-specific phrases. Counts, willingness,
+  pairwise distance limits, origins, shape and alternatives stay together in
+  the detail row. These fields do not contribute filter buckets. New phrases
+  require complete metadata from a separately accepted content projection.
+  Replay the fixed first batch from revision `78f3395` with its pinned parser
 - partial, review, unsupported, and legacy facets preserve the authoritative
   raw source field; structured secondary notes remain only for raw fallback
   fields so complete display values do not repeat the same qualifiers
