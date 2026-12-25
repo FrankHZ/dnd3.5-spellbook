@@ -169,6 +169,102 @@ describe("GET /api/spells/:id", () => {
     }
   });
 
+  it("isolates complete phrase categories from save and resistance filters", async () => {
+    delete process.env.SPELL_READ_SOURCE;
+    const spell = { legacySpellId: 101 };
+    const original = await contentPrisma.spellContent.findUniqueOrThrow({
+      where: spell,
+      select: { savingThrowRaw: true, resistanceRaw: true },
+    });
+    const facets = await contentPrisma.spellMechanicFacet.findMany({
+      where: { spellId: "spell:101", mechanicType: { in: ["saving_throw", "spell_resistance"] } },
+    });
+    const save = { id: "spell:101:mechanic:saving_throw" };
+    const resistance = { id: "spell:101:mechanic:spell_resistance" };
+    const search = async (savingThrowKeys: string) => {
+      const res = await request(app)
+        .get("/api/spells/search")
+        .query({ q: "magic", rulebookIds: "4", savingThrowKeys, spellResistanceKeys: "no" })
+        .expect(200);
+      return res.body.items;
+    };
+    try {
+      const savingThrowRaw = "None or Will negates; see text";
+      const resistanceRaw = "No and Yes (object)";
+      await contentPrisma.spellContent.update({
+        where: spell,
+        data: { savingThrowRaw, resistanceRaw },
+      });
+      await contentPrisma.spellMechanicFacet.update({
+        where: save,
+        data: {
+          rawText: savingThrowRaw,
+          normalizedText: savingThrowRaw,
+          flagsJson: '{"negates":true}',
+        },
+      });
+      await contentPrisma.spellMechanicFacet.update({
+        where: resistance,
+        data: {
+          rawText: resistanceRaw,
+          normalizedText: resistanceRaw,
+          flagsJson: '{"object":true}',
+        },
+      });
+      const detail = await request(app).get("/api/spells/101").expect(200);
+      expect(detail.body.casting).toMatchObject({
+        savingThrow: savingThrowRaw,
+        spellResistance: resistanceRaw,
+        mechanics: {
+          savingThrow: {
+            category: "none_or_will_negates_see_text",
+            normalizedText: savingThrowRaw,
+            negates: true,
+          },
+          spellResistance: {
+            category: "no_and_yes_object",
+            normalizedText: resistanceRaw,
+            object: true,
+          },
+        },
+      });
+      expect(await search("will")).toContainEqual(expect.objectContaining({ id: 101 }));
+
+      await contentPrisma.spellContent.update({
+        where: spell,
+        data: { savingThrowRaw: "None; see text" },
+      });
+      await contentPrisma.spellMechanicFacet.update({
+        where: save,
+        data: {
+          category: "special",
+          rawText: "None; see text",
+          normalizedText: "None; see text",
+          flagsJson: "{}",
+        },
+      });
+      expect(await search("none,fortitude,reflex,will")).not.toContainEqual(
+        expect.objectContaining({ id: 101 }),
+      );
+      await contentPrisma.spellMechanicFacet.update({
+        where: resistance,
+        data: { displayCoverage: "partial", normalizedText: null },
+      });
+      const partial = await request(app).get("/api/spells/101").expect(200);
+      expect(partial.body.casting.mechanics.spellResistance).toMatchObject({
+        category: "no",
+        normalizedText: null,
+        displayCoverage: "partial",
+        object: true,
+      });
+    } finally {
+      for (const { id, ...data } of facets) {
+        await contentPrisma.spellMechanicFacet.update({ where: { id }, data });
+      }
+      await contentPrisma.spellContent.update({ where: spell, data: original });
+    }
+  });
+
   it("does not infer normalized mechanics metadata from legacy rules detail", async () => {
     process.env.SPELL_READ_SOURCE = "rules";
 

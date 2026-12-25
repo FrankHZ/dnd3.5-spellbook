@@ -1,6 +1,8 @@
-import type {
-  SpellMechanicDetailFacet,
-  SpellMechanicDetailMetadata,
+import {
+  SPELL_RESISTANCE_PHRASES,
+  SPELL_SAVING_THROW_PHRASES,
+  type SpellMechanicDetailFacet,
+  type SpellMechanicDetailMetadata,
 } from "@dnd/contracts";
 
 export type SpellMechanicField = keyof SpellMechanicDetailMetadata;
@@ -19,10 +21,12 @@ type DisplayOptions = {
   t: SpellMechanicDisplayTranslator;
 };
 
-// A filter category alone cannot distinguish compound ranges or target conditions.
+// A filter category alone cannot distinguish complete phrases.
 const DISPLAY_PHRASES: Partial<
-  Record<SpellMechanicField, Map<string, string>>
+  Record<SpellMechanicField, ReadonlyMap<string, string>>
 > = {
+  savingThrow: SPELL_SAVING_THROW_PHRASES,
+  spellResistance: SPELL_RESISTANCE_PHRASES,
   target: new Map([
     ["You", "you"],
     ["One creature", "one-creature"],
@@ -196,11 +200,42 @@ function formatDuration(
   return appendParenthetical(value, notes, t);
 }
 
+// A newer API can supply an unfamiliar phrase with a familiar category.
+// Only format flags when they account for the entire canonical value.
+function matchesSimpleOutcome(facet: SpellMechanicDetailFacet) {
+  if (!facet.flags) return false;
+  const qualifiers = ["negates", "partial", "half"].filter((key) =>
+    hasFlag(facet, key),
+  );
+  if (
+    qualifiers.length > 1 ||
+    (qualifiers.length > 0 && ["none", "yes", "no"].includes(facet.category))
+  ) {
+    return false;
+  }
+  const base = [facet.category, ...qualifiers].join(" ");
+  const text = facet.normalizedText?.toLowerCase();
+  const harmless = hasFlag(facet, "harmless");
+  const object = hasFlag(facet, "object");
+  if (harmless && object) {
+    return (
+      text === base + " (harmless, object)" ||
+      text === base + " (object, harmless)"
+    );
+  }
+  return text === base + (harmless ? " (harmless)" : object ? " (object)" : "");
+}
+
 function formatSavingThrow(
   facet: SpellMechanicDetailFacet,
   t: SpellMechanicDisplayTranslator,
 ) {
-  if (!SAVING_THROW_CATEGORIES.has(facet.category)) return null;
+  if (
+    !SAVING_THROW_CATEGORIES.has(facet.category) ||
+    !matchesSimpleOutcome(facet)
+  ) {
+    return null;
+  }
   let value = translate(
     t,
     `saving-throws.${keySegment(facet.category)}`,
@@ -233,7 +268,9 @@ function formatSpellResistance(
   facet: SpellMechanicDetailFacet,
   t: SpellMechanicDisplayTranslator,
 ) {
-  if (!["yes", "no"].includes(facet.category)) return null;
+  if (!["yes", "no"].includes(facet.category) || !matchesSimpleOutcome(facet)) {
+    return null;
+  }
   const value = translate(
     t,
     `spell-resistances.${keySegment(facet.category)}`,
@@ -289,9 +326,10 @@ export function getSpellMechanicDisplayValue({
   }
   const phrase = DISPLAY_PHRASES[field]?.get(facet.normalizedText);
   if (phrase) {
+    const fieldKey = field.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase());
     return translate(
       t,
-      `phrases.${field}.${phrase}`,
+      `phrases.${fieldKey}.${phrase}`,
       raw ?? facet.normalizedText,
     );
   }

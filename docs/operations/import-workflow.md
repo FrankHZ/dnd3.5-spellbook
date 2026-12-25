@@ -207,10 +207,11 @@ Before separately authorized activation, compare the accepted predecessor and
 fresh full candidate, including changed review issues, filter membership and
 retained annotations. Follow the content sequence and search checks below.
 Deploy and verify the [detail API](../modules/server.md) on all instances
-before activating new facets. Its distinct compound range categories preserve
-the full raw fallback even in already-open older clients. An older API paired
-with new facets can still shorten these ranges in older clients. Restore the
-previous content snapshot before reverting the API.
+before activating new facets. Verify distinct detail categories for compound
+ranges and for complete saving throw and spell resistance phrases. Older
+clients use those categories to retain the full raw fallback. An older API
+paired with new facets can still lose branches or conditions in older clients.
+Restore the previous content snapshot before reverting the API.
 
 `npm run -w data-tools rules:content:review` inventories these
 facets read-only; `detail_only` output must not be promoted into public filters.
@@ -224,8 +225,13 @@ DB files before using cached endpoints as evidence.
 
 ### Fixed mechanic projection
 
-For #792's first batch on annotated content, use the dedicated step from the
-repository root after the source and text owners finish their checks. Stop all
+To reproduce #792's first batch on annotated content, run this step from the
+repository root in a separate checkout of `78f3395990fa823cc389586ce711089a724d00cc`
+with its own dependencies and configuration. It contains the pinned #785
+generator and fixed projection command. The source check intentionally rejects
+later parsers. New phrases require separate acceptance and activation.
+
+Wait for the source and text owners to finish their checks. Stop all
 writers and retain a paired backup. Verify the compatible detail API on every
 instance before activating the data. Run the check on the exact pair.
 
