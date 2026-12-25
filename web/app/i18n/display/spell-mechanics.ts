@@ -31,16 +31,108 @@ const DISPLAY_PHRASES: Partial<
     ["Living creature touched", "living-creature-touched"],
     ["Weapon touched", "weapon-touched"],
     ["Caster", "caster"],
+    ["Allies in a 20-ft.-radius burst", "allies-burst"],
+    ["Animal touched", "animal-touched"],
+    ["Construct touched", "construct-touched"],
+    ["Creature or object touched", "creature-or-object-touched"],
+    ["Dead creature touched", "dead-creature-touched"],
+    ["Familiar touched", "familiar-touched"],
+    ["Flask of water touched", "water-touched"],
+    ["Living creature", "living-creature"],
+    ["Living creature with necrotic cyst", "necrotic-cyst"],
+    ["Object touched", "object-touched"],
+    ["One animal", "one-animal"],
+    ["One construct", "one-construct"],
+    ["One creature or object", "one-creature-or-object"],
+    ["One creature touched", "one-creature-touched"],
+    ["One creature/level", "creature-per-level"],
+    [
+      "One creature/level in a 20-ft.-radius burst centered on you",
+      "creature-per-level-burst",
+    ],
+    [
+      "One creature/level, no two of which are more than 30 ft. apart",
+      "creature-per-level-apart",
+    ],
+    [
+      "One creature/level, no two of which can be more than 30 ft. apart",
+      "creature-per-level-apart",
+    ],
+    ["One dragonmarked creature", "dragonmarked"],
+    ["One humanoid", "humanoid"],
+    ["One humanoid creature", "humanoid"],
+    ["One interplanar gate or portal", "gate-or-portal"],
+    ["One living creature touched", "one-living-creature-touched"],
+    ["One living creature with 100 hp or less", "living-creature-hp"],
+    ["One masterwork arrow or bolt", "masterwork-ammunition"],
+    [
+      "One or more creatures, no two of which can be more than 30 ft. apart",
+      "creatures-apart",
+    ],
+    ["One portal", "portal"],
+    ["One weapon", "one-weapon"],
+    ["One willing creature", "willing-creature"],
+    ["Up to one creature/level", "up-to-creature-per-level"],
+    ["Willing creature touched", "willing-creature-touched"],
+    ["Willing living creature touched", "willing-living-creature-touched"],
+    [
+      "You and touched objects or other touched willing creatures",
+      "you-and-touched",
+    ],
+    ["Your breath weapon", "breath-weapon"],
   ]),
   effect: new Map([
     ["Ray", "ray"],
     ["Magical sensor", "magical-sensor"],
     ["One summoned creature", "one-summoned-creature"],
+    ["Fog spreads in 20-ft. radius, 20 ft. high", "fog"],
+    [
+      "One or more conjured ice creatures, no two of which can be more than 30 ft. apart",
+      "ice-creatures-apart",
+    ],
+    [
+      "One or more creatures, no two of which can be more than 30 ft. apart",
+      "creatures-apart",
+    ],
+    [
+      "One or more summoned creatures, no two of which can be more than 30 ft. apart",
+      "summoned-apart",
+    ],
+    ["One orb of acid", "acid-orb"],
+    ["One orb of cold", "cold-orb"],
+    ["One orb of electricity", "electricity-orb"],
+    ["One orb of fire", "fire-orb"],
+    ["One orb of sonic energy", "sonic-orb"],
+    [
+      "Two or more summoned creatures, no two of which can be more than 30 ft. apart",
+      "two-summoned-apart",
+    ],
   ]),
   area: new Map([
     ["Cone", "cone"],
     ["Cone-shaped burst", "cone-shaped-burst"],
     ["Cone-shaped emanation", "cone-shaped-emanation"],
+    ["10-ft.-radius burst", "burst-10"],
+    ["10-ft.-radius burst centered on you", "burst-10-self"],
+    ["10-ft.-radius emanation centered on you", "emanation-10-self"],
+    ["10-ft.-radius emanation, centered on you", "emanation-10-self"],
+    ["10-ft.-radius spread", "spread-10"],
+    ["100-ft.-radius emanation", "emanation-100"],
+    ["15-ft.-radius spread", "spread-15"],
+    ["20-ft.-radius burst", "burst-20"],
+    ["20-ft.-radius emanation", "emanation-20"],
+    [
+      "20-ft.-radius emanation centered on a point in space",
+      "emanation-20-point",
+    ],
+    ["20-ft.-radius emanation centered on you", "emanation-20-self"],
+    ["20-ft.-radius spread", "spread-20"],
+    ["30-ft.-radius emanation centered on you", "emanation-30-self"],
+    ["30-ft.-radius spread", "spread-30"],
+    ["40-ft.-radius spread", "spread-40"],
+    ["60-ft.-radius emanation centered on you", "emanation-60-self"],
+    ["Cylinder (20-ft. radius, 20 ft. high)", "cylinder"],
+    ["Up to two 10-ft. cubes/level (S)", "shapeable-cubes"],
   ]),
   range: new Map([
     ["Melee attack", "melee-attack"],
@@ -265,9 +357,19 @@ function formatChineseCompleteValue(
     case "spellResistance":
       return formatSpellResistance(facet, t);
     case "target":
-    case "effect":
     case "area":
       return null;
+    case "effect": {
+      const wall = facet.normalizedText?.match(
+        /^A straight wall whose area is up to one (10)-ft\. square\/level or a sphere or hemisphere with a radius of up to (5) ft\.\/(2) levels$/,
+      );
+      if (!wall) return null;
+      return translate(t, "phrases.effect.wall-or-sphere", wall[0], {
+        side: wall[1],
+        radius: wall[2],
+        levels: wall[3],
+      });
+    }
   }
 }
 

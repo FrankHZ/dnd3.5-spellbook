@@ -1,6 +1,7 @@
 import type { SpellMechanicDetailFacet } from "@dnd/contracts";
 import { describe, expect, it } from "vitest";
 
+import english from "../../../public/locales/en/spell-mechanic-vocabulary.json";
 import vocabulary from "../../../public/locales/zh/spell-mechanic-vocabulary.json";
 
 import {
@@ -42,6 +43,34 @@ describe("spell mechanic display", () => {
     ["target", "Living creature touched", "接触到的活物", "creature"],
     ["target", "Weapon touched", "接触到的武器", "text"],
     ["target", "Caster", "施法者", "text"],
+    ["target", "Willing living creature touched", "接触到的自愿活物", "creature"],
+    ["target", "Up to one creature/level", "每等级至多一个生物", "creature"],
+    [
+      "target",
+      "One creature/level, no two of which are more than 30 ft. apart",
+      "每等级一个生物，任意两个之间相距不超过 30 尺",
+      "creature",
+    ],
+    [
+      "area",
+      "20-ft.-radius emanation centered on a point in space",
+      "以空间中一点为中心、半径 20 尺的弥漫",
+      "emanation",
+    ],
+    [
+      "area",
+      "Up to two 10-ft. cubes/level (S)",
+      "每等级至多两个边长 10 尺的立方体（可塑形）",
+      "text",
+    ],
+    ["area", "20-ft.-radius spread", "半径 20 尺的扩散", "spread"],
+    ["area", "20-ft.-radius burst", "半径 20 尺的爆发", "burst"],
+    [
+      "effect",
+      "Two or more summoned creatures, no two of which can be more than 30 ft. apart",
+      "两个或更多召唤生物，任意两个之间相距不超过 30 尺",
+      "creature",
+    ],
     ["effect", "Ray", "射线", "ray"],
     ["effect", "Magical sensor", "魔法感应器", "text"],
     ["effect", "One summoned creature", "一个召唤生物", "creature"],
@@ -88,6 +117,42 @@ describe("spell mechanic display", () => {
       }
     },
   );
+
+  it("keeps both size limits and all alternatives together", () => {
+    const raw = english["mechanics.values.phrases.effect.wall-or-sphere"]
+      .replace("{{side}}", "10")
+      .replace("{{radius}}", "5")
+      .replace("{{levels}}", "2");
+    const display = (value: string) =>
+      getSpellMechanicDisplayValue({
+        field: "effect",
+        language: "zh",
+        raw: value,
+        facet: facet({ category: "area", normalizedText: value }),
+        t,
+      });
+    expect(display(raw)).toBe(
+      "直墙（每等级至多一个边长 10 尺的方格），或球体或半球体（半径每 2 等级至多 5 尺）",
+    );
+    const qualified = raw + " except underground";
+    expect(display(qualified)).toBe(qualified);
+  });
+
+  it("keeps extra conditions and field mismatches in the raw text", () => {
+    for (const [field, raw] of [
+      ["target", "Willing living creature touched except allies"],
+      ["effect", "One creature/level"],
+      ["area", "20-ft.-radius spread (S)"],
+    ] as const) {
+      const options = { field, raw, language: "zh", t };
+      expect(
+        getSpellMechanicDisplayValue({
+          ...options,
+          facet: facet({ category: "creature", normalizedText: raw }),
+        }),
+      ).toBe(raw);
+    }
+  });
 
   it("keeps unfamiliar compound ranges even when classified as personal", () => {
     const raw = "Personal or another range";
