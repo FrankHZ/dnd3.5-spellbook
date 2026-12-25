@@ -43,6 +43,7 @@
     "rules:content:meta": "tsx src/rules-content/cli.ts meta",
     "rules:content:parity": "tsx src/rules-content/cli.ts parity",
     "rules:content:mechanics": "tsx src/rules-content/mechanic-projection-cli.ts",
+    "rules:content:mechanics:second": "tsx src/rules-content/mechanic-projection-second-cli.ts",
     "rules:content:review": "tsx src/rules-content/cli.ts review",
     "rulebooks:labels:audit": "tsx src/rulebooks/labels-audit.ts",
     "rulebooks:publications:seed": "tsx src/rulebooks/publications-seed.ts",
