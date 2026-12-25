@@ -2,7 +2,7 @@
 
 **[在线使用 · Open Spellbook](https://www.d20spellcodex.com/)**
 
-[中文指南](#中文指南) · [English guide](#english-guide) · [Developer setup](#developer-setup) · [Feature map](docs/features.md) · [v1.5.0 release notes](docs/releases/v1.5/README.md)
+[中文指南](#中文指南) · [查法术 API 指南](docs/api.md) · [English guide](#english-guide) · [Developer setup](#developer-setup) · [Feature map](docs/features.md) · [v1.5.0 release notes](docs/releases/v1.5/README.md)
 
 供玩家和 DM 使用的中英双语 D&D 3.5 法术查询与备法工具。打开网站即可使用，顶部可切换语言。
 

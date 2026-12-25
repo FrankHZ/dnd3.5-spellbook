@@ -10,6 +10,7 @@ for current procedures. Follow links to historical evidence only as needed.
 
 ## Product And Implementation
 
+- [查法术 API 指南](api.md) · Chinese quick start for players, DMs and agents.
 - [Features](features.md): current user-facing behavior and entry points.
 - [Feature workflow](feature-workflow.md): issue, task and PR delivery.
 - [Frontend map](frontend-map.md): routes and feature code.
