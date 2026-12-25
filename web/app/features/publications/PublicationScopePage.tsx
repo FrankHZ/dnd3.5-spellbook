@@ -146,7 +146,8 @@ function PublicationGrid({
           rulebook={rulebook}
           displayName={getRulebookDisplay(meta, rulebook, lang).name}
           lang={lang}
-          classNamesWithEnglish={
+          meta={meta}
+          sourceNamesWithEnglish={
             displayPrefs.zhDisplay.classDomainLabelsWithEnglish
           }
           selected={selectedRulebookSet.has(rulebook.id)}
@@ -348,6 +349,11 @@ export default function PublicationScopePage() {
   }
 
   const { isLoading, isError } = getPublicationQueryState(boot);
+  const statsNotice = statsQuery.isPending
+    ? t("status.stats-loading")
+    : statsQuery.isError && !statsQuery.data
+      ? t("status.stats-unavailable")
+      : null;
 
   return (
     <div className="page-wide space-y-3 px-2 sm:px-4">
@@ -551,11 +557,13 @@ export default function PublicationScopePage() {
 
         <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
           <ScrollText className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          {statsQuery.isPending
-            ? t("status.stats-loading")
-            : statsQuery.isError && !statsQuery.data
-              ? t("status.stats-unavailable")
-              : t("summary.entries-description")}
+          {/* Reserve the wrapped explanation's height while counts load. */}
+          <span className="grid">
+            <span className={cn("col-start-1 row-start-1", statsNotice && "invisible")}>
+              {t("summary.entries-description")}
+            </span>
+            {statsNotice && <span className="col-start-1 row-start-1">{statsNotice}</span>}
+          </span>
         </p>
 
         {isLoading ? (

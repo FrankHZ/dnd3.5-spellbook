@@ -2,18 +2,21 @@
 
 | Player or DM task | Entry point | What you can do | Limit | Details |
 | --- | --- | --- | --- | --- |
-| Player · Find a spell | `/browse`, `/search` | Filter by list and level or search names and text | Shared URLs leave book selection to each browser | [Browse](#browse), [Search](#search) |
-| Player · Save a shortlist | Full card or spell detail → Add to favorites | Review saved spells at `/spellbooks` | One favorite per spell ID | [Favorites](#spellbooks-and-favorites) |
-| Player · Track daily spells | Prepare → `/spellbooks` → Prepared | Add copies, mark uses and reserve entries | You check slot limits and eligibility | [Prepared spells](#prepared-spells) |
-| Player · Back up a book | Open a book at `/spellbooks` | Export JSON and import it in another browser | Confirm replacement only after reviewing skipped entries | [Import and export](#json-import-and-export) |
-| DM · Set table sources | `/publications` | Choose books and narrow class suggestions | Choices apply locally and cannot enforce campaign rules | [Publications](#publications) |
-| DM · Check a ruling | Open a spell name → `/spells/:id` | Compare mechanics, sources and related versions | Related entries appear only for known matches | [Spell detail](#spell-detail) |
+| Player · Browse spell lists | `/` → `/browse` | Combine classes and domains, choose a level or all levels and refine by mechanics | Select at least one class or domain. Shared links use the reader's books | [Browse](#browse), [Filter vocabulary](#rule-metadata) |
+| Either · Look up a spell | Header search or `/search` | Search names or opt into full text, keeping filters in the URL | Full text needs a token of at least three characters and API support | [Search](#search) |
+| Player · Save a shortlist | Full card or spell detail → Add to favorites | Review saved spells at `/spellbooks/default` | One favorite per spell ID in this browser | [Favorites](#spellbooks-and-favorites) |
+| Player · Track daily spells | Prepare → `/spellbooks/prepared` | Add copies, paste names, reserve entries, mark uses and copy a table | You check eligibility and slots. Copy needs all records loaded | [Prepared spells](#prepared-spells) |
+| Player · Back up a book | `/spellbooks` → `/spellbooks/:id` | Export or import JSON for one book | Only Favorites supports merging. Review skipped entries before replacing | [Import and export](#json-import-and-export) |
+| DM · Choose table sources | `/publications` → Source filters | Choose books and independently narrow class and domain suggestions | Existing selections stay active. Unverified candidates remain available | [Publications](#publications) |
+| Either · Inspect a book | `/publications` → class or domain count | Preview confirmed class versions and domain definitions | Partial evidence only. Spell grants do not establish a definition | [Card counts](#publications) |
+| DM · Check a ruling | Spell name → `/spells/:id` | Compare mechanics and related versions. Inspect dotted class and domain names for sources | Only known matches and sources appear | [Spell detail](#spell-detail) |
 | Either · Flag a content error | Spell overview → Report an error | Send a private note or copy the draft | Submission requires configured verification | [Reports](#content-reports) |
-| Either · Read in Chinese | `/settings` and language selector | Adjust labels and English comparisons | Missing translations can fall back to English | [Settings](#settings), [Language](#language-and-content-variants) |
+| Either · Adjust lists | `/settings` and the list detail toggle | Change density, prestige options and card detail | Preferences stay in this browser | [Settings](#settings), [Storage](#data-backing-boundary) |
+| Either · Read in Chinese | Navigation language selector and `/settings` | Switch language and adjust English comparisons | Missing translations can fall back to English | [Language](#language-and-content-variants), [Navigation](#feedback-and-ui-shell) |
+| Either · Check site status and credits | `/about` | Check builds, content status and source credits | Read-only. Detailed DB diagnostics are restricted | [About](#about--status) |
 | Either · Consult offline material | Local SC `index.html` | Follow class, domain and alphabetical links | Static reference only | [Offline SC HTML](#offline-sc-html) |
 
-For site status and credits, see [About](#about--status). Each main feature
-section below lists the relevant code. Routes are defined in
+The sections below link tasks to implementation files. Routes are defined in
 [the route table](../web/app/routes.ts).
 
 See [local storage and API boundaries](#data-backing-boundary) before sharing
@@ -49,7 +52,9 @@ Users can browse spells by class, domain, spell level, and selected rulebooks.
 
 Current behavior:
 
-- class and domain filters can both contribute results
+- `/` redirects to `/browse`. Choose at least one class or domain. Both can
+  contribute results. The [source filters](#publications) narrow suggestions
+  in Browse and Search while keeping selected IDs active until removed
 - level can be a single level or all levels
 - selected rulebooks constrain the result set
 - URL filters can constrain results by normalized school, subschool, and
@@ -100,8 +105,8 @@ content-backed full-text search.
 
 Current behavior:
 
-- English and other non-CJK queries require at least two characters
-- CJK queries may search from one character
+- name search requires two characters in English mode. Chinese mode also
+  accepts a single Han character in the supported ranges
 - Search exposes a compact Name / Full text mode control; omitted `mode` stays
   canonical as name search, while `mode=full` is explicit and shareable
 - full-text search requires at least one whitespace-delimited token with three
@@ -177,8 +182,10 @@ Current behavior:
 - hover, focus or tap a dotted class or domain name to see confirmed publications,
   including variant and reprint labels. PHB core classes and entries without
   confirmed sources stay plain. Levels remain readable while sources load or fail.
-- invalid ids return a bad-request error
-- missing spell ids return not found
+- those previews use publication evidence across books regardless of selection
+  or source switches. They describe the class or domain. The overview identifies
+  the spell's own book. Full list cards show levels without these previews
+- invalid URLs show an invalid-ID message. Missing spells show a not-found message
 - Chinese content overlays are applied when available
 - spell names follow the Chinese Display setting for English comparison text
 - source, school/subschool, and descriptor metadata are grouped in the detail
@@ -203,6 +210,8 @@ Current behavior:
 Key code:
 
 - `web/app/features/spells/SpellDetailPage.tsx`
+- `web/app/features/spells/LevelsSection.tsx`
+- `web/app/features/spells/level-sources.ts`
 - `web/app/i18n/display/spell-mechanics.ts`
 - `web/app/features/spells/RelatedSpellsSection.tsx`
 - `web/app/api/spells.ts`
@@ -300,18 +309,19 @@ Current behavior:
   abbreviations, falling back to source abbreviations when no display override
   exists; publication year/date or source URL appears when the API exposes it,
   while review-oriented metadata stays out of the reader-facing index
-- a single publication statistics aggregate supplies canonical site entry counts
-  and partial confirmed class/version sources, including prestige, maneuvers and
-  infusions; empty/missing sources stay unknown, and unavailable counts are never
-  rendered as zero
-- counts include spells, maneuvers, infusions and other canonical site records,
-  counted once per record rather than by translated variant or spell-list row
-- equal-sized cards show a site entry count and, when available, a confirmed
-  class count. Hover, focus or tap the class count to see details without
-  changing selection or grid layout. Cards omit book cover thumbnails so
-  missing copyrighted assets never cause 404 requests or layout shifts
-- a spell on a class list establishes availability. The class count on a book
-  card describes confirmed sources for the class itself. These can differ
+- the scroll icon counts canonical site records once each, including spells,
+  maneuvers and infusions. A dash indicates unavailable statistics
+- the people icon counts confirmed class versions, including prestige classes,
+  maneuver lists and infusions. The sun counts distinct domain IDs defined in
+  that book. A domain defined in two books counts once in each. A spell grant
+  alone establishes neither a class source nor a domain definition
+- both counts use only supported records with `bounded-candidates` coverage.
+  Both inventories are partial. Missing or empty evidence hides the corresponding
+  button. Book selection and source switches do not change these counts
+- hover, focus or tap a class or domain count to preview names without
+  selecting the book. With focus on the button, use Up/Down, Page Up/Down
+  or Home/End to scroll and Escape to dismiss. Chinese names follow the
+  class/domain comparison preference and fall back to English. Source links open separately
 - the optional class source switch defaults to off and resets with publication
   defaults. Browse, Search and prepared recommendations start with classes
   available through `/api/classes` under the current prestige setting. With
@@ -326,13 +336,14 @@ Current behavior:
   still drive queries and prepared levels
 - `/api/rulebooks/publication-stats` supplies the source evidence. Existing
   out-of-scope selections remain active and removable. A separate all-book
-  lookup resolves missing names only
+  lookup resolves missing names only. Clearing every book uses the server's
+  default scope for spell queries
 - users can search publications by title, abbreviation, family, or year, clear
   the active search query in one click, and filter the catalog to selected
   rulebooks only
 - users can sort cards within each existing category/family by publication date
   or display abbreviation; category and family ordering stays stable
-- users can select or clear visible results, toggle a family, toggle one
+- users can select or clear visible results, toggle a category or family, toggle one
   rulebook, or reset to the browser-local default rulebook scope
 - selected rulebooks remain stored in browser-local preferences and continue to
   affect Browse/Search behavior
@@ -341,8 +352,8 @@ Current behavior:
 - page loading and error states follow the rulebook data consumed by this page;
   failures in unrelated bootstrap metadata do not hide loaded publications
 - English and Chinese UI modes preserve the same page behavior
-- class-source display does not replace Browse/Search's spell-availability
-  class filters or introduce source-permission enforcement
+- source switches affect suggestions only. They do not enforce campaign rules
+  or override spell availability
 
 Key code:
 
@@ -396,6 +407,8 @@ This is a basic tracker. Players decide which spells and slots are legal.
 - select classes or domains to group entries by the lowest matching level.
   With no match, the calculation uses the lowest available level. Metamagic
   adjusts that level. An explicit level override takes precedence
+- [source filters](#publications) affect new recommendations. Already selected
+  classes and domains still determine levels even when marked out of scope
 - levels outside 0–9 appear separately under their actual values. For example,
   a level 9 spell with a +2 adjustment appears under **Level 11 · Out of range**.
   In **Edit** mode, correct the level override or metamagic manually
@@ -494,9 +507,8 @@ Key code:
 
 ## Settings
 
-Users can adjust application preferences such as display density, language, and
-class-related browsing defaults. Publication/rulebook scope management lives on
-the Publications page.
+Use Settings to adjust display density and class preferences. Change languages
+from the navigation bar or menu and choose books on the Publications page.
 
 Current behavior:
 
@@ -572,8 +584,8 @@ Current behavior:
 - toast placement is top-center
 - collection JSON actions, favorite actions, and prepare actions use toast
   feedback
-- desktop navigation uses a navigation menu
-- mobile navigation uses a sheet
+- wide screens use a navigation menu. Smaller screens use a sheet. Both
+  offer direct links to Favorite and Prepared in addition to the book directory
 
 Key code:
 

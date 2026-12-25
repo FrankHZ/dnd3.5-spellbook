@@ -5,6 +5,9 @@
   "actions.select-visible": "Select visible",
   "actions.show-all": "Show all",
   "actions.source": "Open source",
+  "card.domains-partial": "Confirmed domain definitions (partial)",
+  "card.expand-domains_one": "View {{count}} confirmed domain for {{name}}",
+  "card.expand-domains_other": "View {{count}} confirmed domains for {{name}}",
   "card.expand-label_one": "View {{count}} confirmed class for {{name}}",
   "card.expand-label_other": "View {{count}} confirmed classes for {{name}}",
   "card.infusions": "Infusions",
@@ -42,9 +45,9 @@
   "status.error-title": "Publication data unavailable",
   "status.loading-description": "Loading rulebooks and publication metadata.",
   "status.loading-title": "Loading publications",
-  "status.stats-loading": "Loading counts and class sources…",
-  "status.stats-unavailable": "Counts and class sources are unavailable.",
-  "summary.entries-description": "Each site entry counts once (spells, maneuvers, infusions). Only confirmed classes are listed.",
+  "status.stats-loading": "Loading counts and sources…",
+  "status.stats-unavailable": "Counts and sources are unavailable.",
+  "summary.entries-description": "Each site entry counts once (spells, maneuvers, infusions). Class and domain counts cover confirmed definitions only.",
   "summary.selected": "{{selected}} / {{total}} selected",
   "summary.visible": "{{selected}} / {{total}} visible selected"
 }
