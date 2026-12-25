@@ -743,6 +743,41 @@ const tests: TestCase[] = [
     },
   },
   {
+    name: "target, area and effect require the entire field including limits",
+    run: () => {
+      for (const [field, raw, category] of [
+        ["target", "Up to one creature/level", "creature"],
+        ["target", "Willing living creature touched", "creature"],
+        ["target", "One creature/level, no two of which are more than 30 ft. apart", "creature"],
+        ["target", "One creature/level, no two of which can be more than 30 ft. apart", "creature"],
+        ["target", "One weapon", "text"],
+        ["area", "10-ft.-radius emanation, centered on you", "emanation"],
+        ["area", "Up to two 10-ft. cubes/level (S)", "text"],
+        ["effect", "Two or more summoned creatures, no two of which can be more than 30 ft. apart", "creature"],
+        ["effect", "One orb of fire", "text"],
+      ] as const) {
+        const value = normalizeMechanicValue(field, raw.toUpperCase());
+        assert.equal(value.category, category);
+        assert.equal(value.displayCoverage, "complete");
+        assert.equal(value.normalizedText, raw);
+        assert.equal(value.issueCode, null);
+        assert.deepEqual(validateMechanicDisplayValue(value), []);
+        assert.equal(normalizeMechanicValue(field, raw + " except allies").normalizedText, null);
+      }
+      for (const [field, raw] of [
+        ["area", "One creature/level"],
+        ["target", "One orb of fire"],
+        ["effect", "20-ft.-radius spread"],
+        ["area", "Up to two 10-ft. cubes/level (D)"],
+        ["area", "10-ft.-radius emanation, centered on an enemy"],
+        ["target", "One creature/level, no two of which are more than 31 ft. apart"],
+        ["effect", "Two or more summoned creatures"],
+      ] as const) {
+        assert.equal(normalizeMechanicValue(field, raw).normalizedText, null);
+      }
+    },
+  },
+  {
     name: "whole mechanic phrases preserve filter classification and reject extra conditions",
     run: () => {
       for (const field of MECHANIC_TYPES) {
@@ -798,6 +833,40 @@ const tests: TestCase[] = [
           normalizeMechanicValue("duration", "10 min." + suffix),
           normalizeMechanicValue("duration", "10 minutes" + suffix),
         );
+      }
+    },
+  },
+  {
+    name: "complete save and resistance phrases keep the stored filter buckets",
+    run: () => {
+      for (const [field, text, category] of [
+        ["saving_throw", "None; see text", "special"],
+        ["saving_throw", "None (see text)", "special"],
+        ["saving_throw", "Will disbelief (if interacted with)", "will"],
+        ["saving_throw", "None or Reflex half; see text", "reflex"],
+        ["saving_throw", "None and Will negates (object)", "will"],
+        ["saving_throw", "Fortitude partial; see text", "fortitude"],
+        ["spell_resistance", "No and Yes (object)", "no"],
+        ["spell_resistance", "Yes (harmless); see text", "yes"],
+      ] as const) {
+        const value = normalizeMechanicValue(field, text.toUpperCase());
+        assert.equal(value.normalizedText, text);
+        assert.equal(value.category, category);
+        assert.equal(value.displayCoverage, "complete");
+        assert.equal(value.issueCode, null);
+        assert.deepEqual(validateMechanicDisplayValue(value), []);
+        assert.equal(normalizeMechanicValue(field, text + " on entry").normalizedText, null);
+      }
+      for (const [field, raw] of [
+        ["saving_throw", "No; see text"],
+        ["saving_throw", "None or Will negates (object)"],
+        ["saving_throw", "Will disbelief (if touched)"],
+        ["saving_throw", "Fortitude partial; see text below"],
+        ["spell_resistance", "None; see text"],
+        ["spell_resistance", "No or Yes (object)"],
+        ["spell_resistance", "Yes (object); see text"],
+      ] as const) {
+        assert.equal(normalizeMechanicValue(field, raw).normalizedText, null);
       }
     },
   },
@@ -894,7 +963,7 @@ const tests: TestCase[] = [
 
       const partialTarget = normalizeMechanicValue(
         "target",
-        "One creature/level, no two of which can be more than 30 ft. apart",
+        "One creature/level, no two of which can be more than 30 ft. apart; see text",
       );
       assert.equal(partialTarget.category, "creature");
       assert.equal(partialTarget.displayCoverage, "partial");

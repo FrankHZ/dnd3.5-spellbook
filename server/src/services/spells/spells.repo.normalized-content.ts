@@ -1,3 +1,7 @@
+import {
+  SPELL_RESISTANCE_PHRASES,
+  SPELL_SAVING_THROW_PHRASES,
+} from "@dnd/contracts";
 import type {
   I18nContext,
   RulebookId,
@@ -773,8 +777,11 @@ function buildMechanicDetailMetadata(
           : {}),
       };
     } else if (facet.mechanicType === "saving_throw") {
+      // Old clients reduce complete saves and resistances to the filter
+      // category and a few flags. A phrase ID forces whole-value fallback.
       metadata.savingThrow = {
         ...detail,
+        category: phraseCategory(detail, SPELL_SAVING_THROW_PHRASES),
         ...(facet.reviewStatus === "accepted"
           ? pickTrueFlags(flags, ["partial", "negates", "harmless", "object"])
           : {}),
@@ -782,6 +789,7 @@ function buildMechanicDetailMetadata(
     } else if (facet.mechanicType === "spell_resistance") {
       metadata.spellResistance = {
         ...detail,
+        category: phraseCategory(detail, SPELL_RESISTANCE_PHRASES),
         ...(facet.reviewStatus === "accepted"
           ? pickTrueFlags(flags, ["harmless", "object"])
           : {}),
@@ -790,6 +798,17 @@ function buildMechanicDetailMetadata(
   }
 
   return hasKeys(metadata) ? metadata : undefined;
+}
+
+function phraseCategory(
+  detail: SpellMechanicDetailFacet,
+  phrases: ReadonlyMap<string, string>,
+) {
+  if (detail.displayCoverage !== "complete" || !detail.normalizedText) {
+    return detail.category;
+  }
+  const phrase = phrases.get(detail.normalizedText);
+  return phrase?.replaceAll("-", "_") ?? detail.category;
 }
 
 function mechanicDetailFacet(

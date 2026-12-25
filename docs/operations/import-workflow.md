@@ -207,10 +207,11 @@ Before separately authorized activation, compare the accepted predecessor and
 fresh full candidate, including changed review issues, filter membership and
 retained annotations. Follow the content sequence and search checks below.
 Deploy and verify the [detail API](../modules/server.md) on all instances
-before activating new facets. Its distinct compound range categories preserve
-the full raw fallback even in already-open older clients. An older API paired
-with new facets can still shorten these ranges in older clients. Restore the
-previous content snapshot before reverting the API.
+before activating new facets. Verify distinct detail categories for compound
+ranges and for complete duration, saving throw and spell resistance phrases.
+Check full raw fallback in older clients for all four fields. An older API
+paired with new facets can still lose branches or conditions in older clients.
+Restore the previous content snapshot before reverting the API.
 
 Duration phrases use whole values, including concentration limits, additional
 time, level divisors, dismissal, discharge, expenditure and trigger conditions.
@@ -219,9 +220,8 @@ The detail API projects complete phrases in filterable duration categories as
 and flags stay unchanged. Previously reviewed durations in `special` remain
 outside all public filters even after acceptance. Only equivalent close and
 medium spellings use the standard ranges. A close increment of 5 feet per
-level remains partial. Before any separate activation, verify both compound
-ranges and qualified durations on every API instance with an old client.
-Compare accepted filter membership by spell as well as review totals.
+level remains partial. Compare accepted filter membership by spell as well
+as review totals.
 
 `npm run -w data-tools rules:content:review` inventories these
 facets read-only; `detail_only` output must not be promoted into public filters.
@@ -235,13 +235,13 @@ DB files before using cached endpoints as evidence.
 
 ### Fixed mechanic projection
 
-For a historical replay of #792's first batch, use a separate checkout at
-`78f3395990fa823cc389586ce711089a724d00cc` with its matching dependencies.
-The fixed command rejects later generator sources by design. Do not relax
-that check or use this command to activate subsequent phrase batches.
+To reproduce #792's first batch on annotated content, run this step from the
+repository root in a separate checkout of `78f3395990fa823cc389586ce711089a724d00cc`
+with its own dependencies and configuration. It contains the pinned #785
+generator and fixed projection command. The source check intentionally rejects
+later parsers. New phrases require separate acceptance and activation.
 
-For that batch on annotated content, use the dedicated step from the
-repository root after the source and text owners finish their checks. Stop all
+Wait for the source and text owners to finish their checks. Stop all
 writers and retain a paired backup. Verify the compatible detail API on every
 instance before activating the data. Run the check on the exact pair.
 

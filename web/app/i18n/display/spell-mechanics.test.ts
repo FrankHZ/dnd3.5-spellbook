@@ -1,6 +1,7 @@
 import type { SpellMechanicDetailFacet } from "@dnd/contracts";
 import { describe, expect, it } from "vitest";
 
+import english from "../../../public/locales/en/spell-mechanic-vocabulary.json";
 import vocabulary from "../../../public/locales/zh/spell-mechanic-vocabulary.json";
 
 import {
@@ -42,6 +43,34 @@ describe("spell mechanic display", () => {
     ["target", "Living creature touched", "接触到的活物", "creature"],
     ["target", "Weapon touched", "接触到的武器", "text"],
     ["target", "Caster", "施法者", "text"],
+    ["target", "Willing living creature touched", "接触到的自愿活物", "creature"],
+    ["target", "Up to one creature/level", "每等级至多一个生物", "creature"],
+    [
+      "target",
+      "One creature/level, no two of which are more than 30 ft. apart",
+      "每等级一个生物，任意两个之间相距不超过 30 尺",
+      "creature",
+    ],
+    [
+      "area",
+      "20-ft.-radius emanation centered on a point in space",
+      "以空间中一点为中心、半径 20 尺的弥漫",
+      "emanation",
+    ],
+    [
+      "area",
+      "Up to two 10-ft. cubes/level (S)",
+      "每等级至多两个边长 10 尺的立方体（可塑形）",
+      "text",
+    ],
+    ["area", "20-ft.-radius spread", "半径 20 尺的扩散", "spread"],
+    ["area", "20-ft.-radius burst", "半径 20 尺的爆发", "burst"],
+    [
+      "effect",
+      "Two or more summoned creatures, no two of which can be more than 30 ft. apart",
+      "两个或更多召唤生物，任意两个之间相距不超过 30 尺",
+      "creature",
+    ],
     ["effect", "Ray", "射线", "ray"],
     ["effect", "Magical sensor", "魔法感应器", "text"],
     ["effect", "One summoned creature", "一个召唤生物", "creature"],
@@ -88,6 +117,42 @@ describe("spell mechanic display", () => {
       }
     },
   );
+
+  it("keeps both size limits and all alternatives together", () => {
+    const raw = english["mechanics.values.phrases.effect.wall-or-sphere"]
+      .replace("{{side}}", "10")
+      .replace("{{radius}}", "5")
+      .replace("{{levels}}", "2");
+    const display = (value: string) =>
+      getSpellMechanicDisplayValue({
+        field: "effect",
+        language: "zh",
+        raw: value,
+        facet: facet({ category: "area", normalizedText: value }),
+        t,
+      });
+    expect(display(raw)).toBe(
+      "直墙（每等级至多一个边长 10 尺的方格），或球体或半球体（半径每 2 等级至多 5 尺）",
+    );
+    const qualified = raw + " except underground";
+    expect(display(qualified)).toBe(qualified);
+  });
+
+  it("keeps extra conditions and field mismatches in the raw text", () => {
+    for (const [field, raw] of [
+      ["target", "Willing living creature touched except allies"],
+      ["effect", "One creature/level"],
+      ["area", "20-ft.-radius spread (S)"],
+    ] as const) {
+      const options = { field, raw, language: "zh", t };
+      expect(
+        getSpellMechanicDisplayValue({
+          ...options,
+          facet: facet({ category: "creature", normalizedText: raw }),
+        }),
+      ).toBe(raw);
+    }
+  });
 
   it.each([
     ["Concentration, up to 1 round/level (D)", "专注，最长1轮/等级（可解除）"],
@@ -221,7 +286,72 @@ describe("spell mechanic display", () => {
     ).toBe("1轮/等级（可解除）");
   });
 
-  it("formats save and resistance qualifiers without relying on English text", () => {
+  it.each([
+    [
+      "savingThrow",
+      "None and Will negates (object)",
+      "will",
+      "无豁免与意志豁免（通过则无效，物体）",
+    ],
+    ["savingThrow", "None or Reflex half; see text", "reflex", "无豁免，或反射豁免减半（见正文）"],
+    ["savingThrow", "None (see text)", "none_see_text_note", "无（见正文）"],
+    ["savingThrow", "Will disbelief", "will", "意志，通过则识破"],
+    [
+      "savingThrow",
+      "Will disbelief (if interacted with)",
+      "will_disbelief_interaction",
+      "互动时，意志豁免通过则识破",
+    ],
+    [
+      "savingThrow",
+      "Will half (harmless); see text",
+      "will_half_harmless_see_text",
+      "意志，减半（无害，见正文）",
+    ],
+    ["spellResistance", "No and Yes (object)", "no", "不可用与可用（物体）"],
+    [
+      "spellResistance",
+      "Yes (harmless); see text",
+      "yes_harmless_see_text",
+      "可用（无害，见正文）",
+    ],
+  ] as const)("preserves the whole %s phrase %s", (field, text, category, expected) => {
+    const raw = text.toUpperCase();
+    const value = facet({ category, amount: null, unit: null, normalizedText: text });
+    const options = { field, raw, t, language: "zh", facet: value };
+    expect(getSpellMechanicDisplayValue(options)).toBe(expected);
+    expect(getSpellMechanicDisplayValue({ ...options, language: "en" })).toBe(text);
+    expect(getSpellMechanicDisplayValue({ ...options, facet: undefined })).toBe(raw);
+    for (const displayCoverage of ["partial", "review"] as const) {
+      expect(
+        getSpellMechanicDisplayValue({
+          ...options,
+          facet: { ...value, displayCoverage },
+        }),
+      ).toBe(raw);
+    }
+  });
+
+  it.each([
+    ["savingThrow", "will", "Will negates only on entry"],
+    ["savingThrow", "will", "Will negates (harmless)"],
+    ["savingThrow", "none", "No; see text"],
+    ["spellResistance", "no", "None; see text"],
+    ["spellResistance", "yes", "Yes or no (object)"],
+    ["spellResistance", "yes", "Yes (object)"],
+  ] as const)("keeps %s raw when %s cannot express %s", (field, category, raw) => {
+    expect(
+      getSpellMechanicDisplayValue({
+        field,
+        raw,
+        t,
+        language: "zh",
+        facet: facet({ category, normalizedText: raw, flags: {} }),
+      }),
+    ).toBe(raw);
+  });
+
+  it("formats simple saves and resistance when flags cover the whole value", () => {
     expect(
       getSpellMechanicDisplayValue({
         field: "savingThrow",
@@ -253,6 +383,26 @@ describe("spell mechanic display", () => {
       }),
     ).toBe("不可用");
   });
+
+  it.each(["object, harmless", "harmless, object"])(
+    "retains both simple notes in either order: %s",
+    (notes) => {
+      const raw = "Yes (" + notes + ")";
+      expect(
+        getSpellMechanicDisplayValue({
+          field: "spellResistance",
+          raw,
+          t,
+          language: "zh",
+          facet: facet({
+            category: "yes",
+            normalizedText: raw,
+            flags: { object: true, harmless: true },
+          }),
+        }),
+      ).toBe("可用（无害、物体）");
+    },
+  );
 
   it("uses normalized English only for complete facets", () => {
     expect(

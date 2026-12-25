@@ -179,6 +179,14 @@ These categories let older clients fall back to the whole raw range. Plain
 personal and incomplete ranges keep their stored categories. Search and
 aggregation use the stored `personal` bucket throughout.
 
+For complete saving throws and spell resistance, the detail DTO looks up the
+entire `normalizedText` in the field's [phrase map](../../contracts/src/dto/spell.ts).
+It exposes the matching ID with underscores as `category`. This protects older
+clients from reducing a conditional value to a single save or yes/no. Other
+categories, flags and raw fields pass through unchanged. Filters still use
+accepted database categories and the public keys. In particular,
+`None; see text` and `None (see text)` stay in `special` and never join the `none` filter.
+
 Taxonomy vocabulary items include `sourceKind` and `category` metadata. Tome of
 Battle disciplines and maneuver categories are marked as `sourceKind:
 "maneuver"` so frontend grouping does not need to parse raw names or keys.

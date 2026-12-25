@@ -239,6 +239,37 @@ export const SPELL_MECHANIC_DISPLAY_COVERAGES = [
 export type SpellMechanicDisplayCoverage =
   (typeof SPELL_MECHANIC_DISPLAY_COVERAGES)[number];
 
+// Complete phrases need detail categories outside the filter vocabulary.
+// Match canonical English by field, keeping separate IDs for punctuation variants.
+export const SPELL_SAVING_THROW_PHRASES: ReadonlyMap<string, string> = new Map([
+  ["Fortitude half; see text", "fortitude-half-see-text"],
+  ["Fortitude negates; see text", "fortitude-negates-see-text"],
+  ["Fortitude partial; see text", "fortitude-partial-see-text"],
+  ["None and Will negates (object)", "none-and-will-negates-object"],
+  ["None or Reflex half; see text", "none-or-reflex-half-see-text"],
+  ["None or Will negates; see text", "none-or-will-negates-see-text"],
+  ["None; see text", "none-see-text"],
+  ["None (see text)", "none-see-text-note"],
+  ["Reflex half; see text", "reflex-half-see-text"],
+  ["Reflex negates; see text", "reflex-negates-see-text"],
+  ["Reflex partial; see text", "reflex-partial-see-text"],
+  ["Will disbelief", "will-disbelief"],
+  ["Will disbelief (if interacted with)", "will-disbelief-interaction"],
+  ["Will half (harmless); see text", "will-half-harmless-see-text"],
+  ["Will half; see text", "will-half-see-text"],
+  ["Will negates (harmless); see text", "will-negates-harmless-see-text"],
+  ["Will negates; see text", "will-negates-see-text"],
+  ["Will negates (see text)", "will-negates-see-text-note"],
+  ["Will partial; see text", "will-partial-see-text"],
+]);
+
+export const SPELL_RESISTANCE_PHRASES: ReadonlyMap<string, string> = new Map([
+  ["No and Yes (object)", "no-and-yes-object"],
+  ["No; see text", "no-see-text"],
+  ["Yes (harmless); see text", "yes-harmless-see-text"],
+  ["Yes; see text", "yes-see-text"],
+]);
+
 export type SpellMechanicDetailFacet = {
   category: string;
   amount: number | null;
