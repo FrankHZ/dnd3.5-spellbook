@@ -42,6 +42,7 @@
     "rules:content:import": "tsx src/rules-content/cli.ts import",
     "rules:content:meta": "tsx src/rules-content/cli.ts meta",
     "rules:content:parity": "tsx src/rules-content/cli.ts parity",
+    "rules:content:translations": "tsx src/rules-content/mechanic-translations.ts",
     "rules:content:mechanics": "tsx src/rules-content/mechanic-projection-cli.ts",
     "rules:content:mechanics:second": "tsx src/rules-content/mechanic-projection-second-cli.ts",
     "rules:content:review": "tsx src/rules-content/cli.ts review",

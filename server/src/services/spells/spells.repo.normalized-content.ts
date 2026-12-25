@@ -536,6 +536,27 @@ export async function queryNormalizedByClassAndDomainAllLevels(
   };
 }
 
+type MechanicTranslation = {
+  spellId: string;
+  mechanicType: string;
+  rawText: string;
+  zh: string;
+};
+
+// This optional projection is installed separately from normalized builds.
+async function detailTranslations(spellIds: string[]): Promise<MechanicTranslation[]> {
+  if (!spellIds.length) return [];
+  const tables = await contentPrisma.$queryRaw<{ name: string }[]>`
+    SELECT name FROM sqlite_master
+    WHERE type = 'table' AND name = 'SpellMechanicTranslation'
+  `;
+  if (!tables.length) return [];
+  return contentPrisma.$queryRaw<MechanicTranslation[]>`
+    SELECT spellId, mechanicType, rawText, zh FROM SpellMechanicTranslation
+    WHERE spellId IN (${Prisma.join(spellIds)})
+  `;
+}
+
 async function hydrateNormalizedSpells(
   ids: number[],
   options: { includeMechanicDetails?: boolean } = {},
@@ -550,7 +571,7 @@ async function hydrateNormalizedSpells(
     new Set(spells.map((spell) => spell.sourceRulebookId)),
   );
 
-  const [rulebooks, facets, listEntries, components, mechanicFacets] =
+  const [rulebooks, facets, listEntries, components, mechanicFacets, translations] =
     await Promise.all([
       contentPrisma.rulebookContent.findMany({
         where: { legacyRulebookId: { in: rulebookIds } },
@@ -578,6 +599,9 @@ async function hydrateNormalizedSpells(
             orderBy: [{ spellId: "asc" }, { mechanicType: "asc" }],
           })
         : Promise.resolve([]),
+      options.includeMechanicDetails
+        ? detailTranslations(spellIds)
+        : Promise.resolve([]),
     ]);
 
   const rulebookById = new Map(
@@ -603,6 +627,7 @@ async function hydrateNormalizedSpells(
         listEntriesBySpell.get(spell.id) ?? [],
         componentsBySpell.get(spell.id) ?? [],
         mechanicFacetsBySpell.get(spell.id) ?? [],
+        translations.filter((row) => row.spellId === spell.id),
       ),
     ]),
   );
@@ -619,6 +644,7 @@ function toLegacyShapedSpell(
   listEntries: any[],
   components: any[],
   mechanicFacets: MechanicFacetRow[],
+  translations: MechanicTranslation[],
 ): LegacyShapedSpell {
   if (!rulebook) {
     throw new Error(`Missing RulebookContent for spell ${spell.legacySpellId}`);
@@ -630,7 +656,21 @@ function toLegacyShapedSpell(
   const descriptors = facets.filter(
     (facet) => facet.facetType === "descriptor",
   );
-  const mechanicDetailMetadata = buildMechanicDetailMetadata(mechanicFacets);
+  const rawMechanics = {
+    casting_time: spell.castingTimeRaw,
+    range: spell.rangeRaw,
+    target: spell.targetRaw,
+    effect: spell.effectRaw,
+    area: spell.areaRaw,
+    duration: spell.durationRaw,
+    saving_throw: spell.savingThrowRaw,
+    spell_resistance: spell.resistanceRaw,
+  };
+  const mechanicDetailMetadata = buildMechanicDetailMetadata(
+    mechanicFacets,
+    rawMechanics,
+    translations,
+  );
 
   const componentPresent = (type: string) =>
     Boolean(
@@ -682,14 +722,7 @@ function toLegacyShapedSpell(
     true_name_component: componentPresent("truename"),
     corrupt_component: componentPresent("corrupt"),
     extra_components: spell.componentsRaw,
-    casting_time: spell.castingTimeRaw,
-    range: spell.rangeRaw,
-    target: spell.targetRaw,
-    effect: spell.effectRaw,
-    area: spell.areaRaw,
-    duration: spell.durationRaw,
-    saving_throw: spell.savingThrowRaw,
-    spell_resistance: spell.resistanceRaw,
+    ...rawMechanics,
     corrupt_level: spell.corruptLevel ?? null,
     spellClassIndexes: listEntries
       .filter((entry) => entry.listType === "class")
@@ -735,12 +768,28 @@ const SIMPLE_DURATION =
 
 function buildMechanicDetailMetadata(
   facets: MechanicFacetRow[],
+  raw: Record<string, string | null>,
+  translations: MechanicTranslation[],
 ): SpellMechanicDetailMetadata | undefined {
   const metadata: SpellMechanicDetailMetadata = {};
 
   for (const facet of facets) {
     const flags = parseFlagsJson(facet.flagsJson);
     const detail = mechanicDetailFacet(facet, flags);
+    const translation = translations.find((row) => row.mechanicType === facet.mechanicType);
+    if (
+      translation &&
+      (facet.displayCoverage === "partial" || facet.displayCoverage === "review") &&
+      facet.normalizedText === null &&
+      facet.sourceField === facet.mechanicType &&
+      facet.rawText === translation.rawText &&
+      raw[facet.mechanicType] === translation.rawText &&
+      /[A-Za-z]/.test(translation.rawText) &&
+      typeof translation.zh === "string" &&
+      translation.zh.trim()
+    ) {
+      detail.translationZh = { rawText: translation.rawText, text: translation.zh };
+    }
 
     if (facet.mechanicType === "casting_time") {
       metadata.castingTime = detail;

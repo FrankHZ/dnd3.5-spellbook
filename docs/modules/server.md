@@ -175,6 +175,13 @@ duration, saving throw, and spell resistance note flags remain available on
 their facet objects. The legacy rules read source does not infer structured
 mechanics or coverage from raw strings.
 
+Normalized detail alone reads the optional [whole-value projection](../operations/import-workflow.md#whole-mechanic-translations).
+It adds `translationZh: { rawText, text }` only for an English `partial` or
+`review` facet with the same spell, field and exact raw value in the projection,
+facet and spell. An absent table or unmatched row leaves the response unchanged.
+Clients can ignore the property. All original fields, notes and filter inputs
+retain their existing meaning.
+
 Only the detail DTO projects complete personal ranges with an explicit touch
 alternative or conjunction as `personal_or_touch` or `personal_and_touch`.
 These categories let older clients fall back to the whole raw range. Plain

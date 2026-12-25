@@ -303,6 +303,42 @@ can leave different bytes in unused SQLite pages. For exact file recovery,
 stop access, restore the verified snapshot and recheck `before` before
 reverting the API.
 
+### Whole mechanic translations
+
+The display-only candidate check reads one field in the configured private
+data repo at `mechanic-translations/<mechanicType>.jsonl`. Build contracts first.
+Use an offline content database with no writers or SQLite sidecars.
+
+```sh
+npm run build:contracts
+npm run -w data-tools rules:content:translations -- casting_time --content-db <absolute-content-file>
+```
+
+Use the eight [mechanic types](../../data-tools/src/rules-content/mechanics.ts).
+Each JSONL row has exactly `mechanicType`, `rawText`, `zh` and `reason`.
+Supply either the full Chinese value or a specific deferral reason and set the
+other to null. Group by exact raw value within the field in Unicode code point
+order, preserving case and spaces. Include every `partial` or `review` value
+containing `[A-Za-z]`. Compare all associated spells across editions. Defer
+the entire group on conflicting meanings. Preserve units, generic actions,
+qualifiers and references. Review of these strings cannot change parser
+coverage, review issues, flags, search or filters.
+
+The [checker](../../data-tools/src/rules-content/mechanic-translations.ts)
+uses an immutable read-only URI and query-only mode. It checks both spell and
+facet sources and reports counts by edition. For the selected field,
+`changed: true` means the proposed rows are absent. A partial or divergent
+installation fails. Only the synthetic in-memory test rehearses a transaction.
+The optional `SpellMechanicTranslation` table stores
+`(spellId, mechanicType, rawText, zh)` keyed by spell and field. Deferred
+groups have no rows. No migration or normalized rebuild is needed.
+
+There is no live apply mode. Before any separate activation, pin the accepted
+private revision and exact spell, book, edition, coverage and source associations.
+Recheck them against the intended database, retain a recovery point and verify
+the [detail API](../modules/server.md) and client fallback. Recheck associations
+after any normalized rebuild. Restore the data before rolling back the API.
+
 ### Fixed Content Sequence
 
 For a prepared and accepted rules/manifest/generation handoff, `content:sequence`

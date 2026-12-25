@@ -492,10 +492,23 @@ export function getSpellMechanicDisplayValue({
   language,
   t,
 }: DisplayOptions) {
+  const chinese = language.toLowerCase().startsWith("zh");
+  const translation = facet?.translationZh;
+  if (
+    chinese &&
+    (facet?.displayCoverage === "partial" || facet?.displayCoverage === "review") &&
+    facet.normalizedText === null &&
+    translation &&
+    translation.rawText === raw &&
+    typeof translation.text === "string" &&
+    translation.text.trim()
+  ) {
+    return translation.text;
+  }
   if (facet?.displayCoverage !== "complete" || !facet.normalizedText) {
     return raw;
   }
-  if (!language.toLowerCase().startsWith("zh")) {
+  if (!chinese) {
     return facet.normalizedText;
   }
   if (facet.normalizedText === "See text") {

@@ -59,9 +59,11 @@ repeated navigation or scroll resets while users are checking boxes.
 
 Spell Detail consumes content-backed `casting.mechanics` through the shared
 display adapter. Complete facets use deterministic normalized English display
-or structured Chinese formatting; partial, review, unsupported, and legacy
-facets keep the authoritative raw text. Secondary duration, saving throw, and
-spell resistance notes remain only for raw fallback fields. Do not infer
+or structured Chinese formatting. Partial and review facets can display a
+[whole Chinese translation](../i18n.md) when its source matches exactly.
+Otherwise they retain raw text, as do unsupported and legacy fields.
+Secondary duration, saving throw and spell resistance notes still follow
+the original coverage and flags. Do not infer
 structured mechanic notes from legacy strings or promote deferred target,
 effect, or area values into normalized UI.
 
