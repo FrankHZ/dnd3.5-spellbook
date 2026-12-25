@@ -141,7 +141,7 @@ export function checkTranslations(db: DatabaseSync, field: MechanicType, jsonl: 
   };
 }
 
-function projection(db: DatabaseSync, candidate: ReturnType<typeof checkTranslations>) {
+export function projection(db: DatabaseSync, candidate: ReturnType<typeof checkTranslations>) {
   const expected = candidate.associations
     .filter((row) => row.zh !== null)
     .map(({ spellId, rawText, zh }) => ({ spellId, rawText, zh }));
@@ -162,56 +162,32 @@ function projection(db: DatabaseSync, candidate: ReturnType<typeof checkTranslat
   return { changed, expected };
 }
 
-// Rehearse the accepted projection in synthetic memory only. No persistent
-// apply path until a release separately pins decisions and associations.
-export function rehearseTranslations(
-  db: DatabaseSync,
-  accepted: ReturnType<typeof checkTranslations>,
-  jsonl: string,
-) {
-  assert(db.location() === null, "Rehearsal requires an in-memory database");
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const { field } = accepted;
-    assert(isDeepStrictEqual(checkTranslations(db, field, jsonl), accepted), "Candidate changed");
-    db.exec(`CREATE TABLE IF NOT EXISTS SpellMechanicTranslation (
-      spellId TEXT NOT NULL, mechanicType TEXT NOT NULL, rawText TEXT NOT NULL, zh TEXT NOT NULL,
-      PRIMARY KEY (spellId, mechanicType)
-    ) WITHOUT ROWID`);
-    const { changed, expected } = projection(db, accepted);
-    if (changed) {
-      const insert = db.prepare(`INSERT INTO SpellMechanicTranslation
-        (spellId, mechanicType, rawText, zh) VALUES (?, ?, ?, ?)`);
-      for (const row of expected) insert.run(row.spellId, field, row.rawText, row.zh);
-      assert(!projection(db, accepted).changed, "Incomplete translation projection");
-    }
-    db.exec("COMMIT");
-    return { changed };
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
+export function requireOffline(resolved: string) {
+  for (const suffix of ["-journal", "-wal", "-shm"]) {
+    assert(!existsSync(resolved + suffix), "Content database has a SQLite sidecar");
   }
 }
 
-export function checkFile(file: string, field: MechanicType, jsonl: string) {
+export function readOffline<T>(file: string, check: (db: DatabaseSync) => T) {
   const resolved = realpathSync(file);
-  function requireOffline() {
-    for (const suffix of ["-journal", "-wal", "-shm"]) {
-      assert(!existsSync(resolved + suffix), "Content database has a SQLite sidecar");
-    }
-  }
-  requireOffline();
+  requireOffline(resolved);
   const uri = pathToFileURL(resolved).href + "?mode=ro&immutable=1";
   const db = new DatabaseSync(uri, { readOnly: true });
   try {
     db.exec("PRAGMA query_only = ON");
     assert(db.prepare("PRAGMA query_only").get()?.query_only === 1);
-    const candidate = checkTranslations(db, field, jsonl);
-    return { ...candidate.summary, changed: projection(db, candidate).changed };
+    return check(db);
   } finally {
     db.close();
-    requireOffline();
+    requireOffline(resolved);
   }
+}
+
+export function checkFile(file: string, field: MechanicType, jsonl: string) {
+  return readOffline(file, (db) => {
+    const candidate = checkTranslations(db, field, jsonl);
+    return { ...candidate.summary, changed: projection(db, candidate).changed };
+  });
 }
 
 if (require.main === module) {

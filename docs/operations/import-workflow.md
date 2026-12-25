@@ -328,16 +328,43 @@ The [checker](../../data-tools/src/rules-content/mechanic-translations.ts)
 uses an immutable read-only URI and query-only mode. It checks both spell and
 facet sources and reports counts by edition. For the selected field,
 `changed: true` means the proposed rows are absent. A partial or divergent
-installation fails. Only the synthetic in-memory test rehearses a transaction.
-The optional `SpellMechanicTranslation` table stores
-`(spellId, mechanicType, rawText, zh)` keyed by spell and field. Deferred
-groups have no rows. No migration or normalized rebuild is needed.
+set of rows within the field fails.
 
-There is no live apply mode. Before any separate activation, pin the accepted
-private revision and exact spell, book, edition, coverage and source associations.
-Recheck them against the intended database, retain a recovery point and verify
-the [detail API](../modules/server.md) and client fallback. Recheck associations
-after any normalized rebuild. Restore the data before rolling back the API.
+#### Fixed whole-value import
+
+The [batch command](../../data-tools/src/rules-content/mechanic-translations-import.ts)
+requires the accepted private HEAD pinned in the command and byte-exact working
+copies of all eight Git blobs. It repeats the field checks and binds each
+spell, source rulebook, edition, field, display coverage and raw value to its
+translation or deferral reason. Only an absent table or the exact complete
+projection passes. An empty, partial, extra or divergent installation fails.
+The optional `SpellMechanicTranslation` table stores
+`(spellId, mechanicType, rawText, zh)` keyed by spell and field. Deferred and
+numeric-only values have no rows. No migration or normalized rebuild is needed.
+
+Use a direct absolute path to an existing standalone `content.sqlite` in
+rollback-journal mode. Stop consumers and writers, check for SQLite sidecars,
+and verify the intended target against the authorized baseline. Keep an
+independent offline backup with matching SHA-256 and verified integrity.
+Rehearse on a separate restore of that backup before any operator write.
+Keep target paths and database fingerprints private.
+
+```sh
+npm run -w data-tools rules:content:translations:import -- --content-db <absolute-content.sqlite>
+# Only with explicit write authorization
+npm run -w data-tools rules:content:translations:import -- --content-db <absolute-content.sqlite> --apply --expect-sha256 <verified-current-sha256>
+```
+
+The default checks read-only. Apply rechecks the fingerprint and bindings
+under an exclusive transaction before creating and filling the table.
+Projection and integrity checks precede commit. Verify the result against the
+rehearsal, then repeat apply with the verified **post-import** SHA-256.
+An exact repeat stays read-only and reports `changed: false`. Verify unchanged
+existing tables, build metadata, search, the [detail API](../modules/server.md)
+and fallback before publication. Recheck associations after any normalized
+rebuild. For recovery, stop consumers, isolate the failed content file and
+any sidecars, restore a copy of the verified backup and check its hash,
+integrity and old-data fallback before considering an API rollback.
 
 ### Fixed Content Sequence
 
