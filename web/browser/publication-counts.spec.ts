@@ -197,3 +197,61 @@ test("language changes reuse one aggregate per locale and localize an open previ
   await expect(trigger).toBeFocused();
   expect(calls()).toBe(2);
 });
+
+test("moving directly between counts replaces the previous preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 770 });
+  await catalog(page);
+  const classes = page.getByRole("button", { name: /9 confirmed classes/ });
+  const domains = page.getByRole("button", { name: /13 confirmed domains/ });
+  const other = page.getByRole("button", { name: /75 confirmed domains/ });
+  const panel = page.getByRole("tooltip");
+  await classes.hover();
+  await expect(panel).toContainText("Weaver");
+  for (const target of [domains, classes, other]) {
+    const box = (await target.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(target).toHaveAttribute("aria-expanded", "true");
+    await expect(panel).toHaveCount(1);
+    await expect(panel).toContainText(
+      target === classes
+        ? "Weaver"
+        : target === domains
+          ? "Light 13"
+          : "Light 75",
+    );
+  }
+  const content = page.locator('[data-slot="tooltip-content"]');
+  await content.hover();
+  await page.mouse.wheel(0, 1200);
+  await expect(
+    content.locator("ul").first().locator("li").last(),
+  ).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+
+test("loading counts preserves the narrow catalog position", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(statsUrl, async (route) => {
+    await pending;
+    await route.fulfill({ json: { items: books } });
+  });
+  await page.goto("/publications");
+  await expect(page.getByText(/Loading counts/)).toBeVisible();
+  const card = page.locator("article").first();
+  await expect(card).toBeVisible();
+  const before = await card.boundingBox();
+  release();
+  await expect(
+    page.getByRole("button", { name: /13 confirmed domains/ }),
+  ).toBeVisible();
+  expect(await card.boundingBox()).toEqual(before);
+});

@@ -17,6 +17,7 @@ import { Checkbox } from "~/components/ui/checkbox";
 import {
   Tooltip,
   TooltipContent,
+  TooltipProvider,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { getDisplayName, getDisplayNameWithEn } from "~/i18n/display/name";
@@ -216,88 +217,92 @@ function SourceCount({
   const trigger = useRef<HTMLButtonElement>(null);
 
   return (
-    <Tooltip
-      open={open}
-      delayDuration={150}
-      onOpenChange={(value) => {
-        setOpen(value);
-        if (!value) activated.current = false;
-      }}
-    >
-      <TooltipTrigger
-        asChild
-        onPointerDown={(event) => {
-          // Keep the preview open through the click that activates it.
-          if (open) event.preventDefault();
-        }}
-        onClick={(event) => {
-          event.preventDefault();
-          activated.current = !activated.current;
-          setOpen(activated.current);
+    // Isolate Radix's pointer transit area so moving toward one panel
+    // cannot suppress the adjacent count. Panels remain hoverable.
+    <TooltipProvider>
+      <Tooltip
+        open={open}
+        delayDuration={150}
+        onOpenChange={(value) => {
+          setOpen(value);
+          if (!value) activated.current = false;
         }}
       >
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          className="relative gap-1 tabular-nums text-[var(--app-binding-strong)] has-[>svg]:px-1 @max-[10rem]:has-[>svg]:px-0.5 @max-[10rem]:gap-0.5"
-          aria-label={label}
-          onKeyDown={(event) => {
-            // Keep focus on the trigger so Tab and Escape still dismiss the tooltip.
-            const list = panel.current;
-            if (!open || !list || list.scrollHeight <= list.clientHeight)
-              return;
-            switch (event.key) {
-              case "Home":
-                list.scrollTop = 0;
-                break;
-              case "End":
-                list.scrollTop = list.scrollHeight;
-                break;
-              case "PageDown":
-                list.scrollTop += list.clientHeight;
-                break;
-              case "PageUp":
-                list.scrollTop -= list.clientHeight;
-                break;
-              case "ArrowDown":
-                list.scrollTop += 32;
-                break;
-              case "ArrowUp":
-                list.scrollTop -= 32;
-                break;
-              default:
-                return;
-            }
-            event.preventDefault();
+        <TooltipTrigger
+          asChild
+          onPointerDown={(event) => {
+            // Keep the preview open through the click that activates it.
+            if (open) event.preventDefault();
           }}
-          ref={trigger}
-          aria-expanded={open}
-        >
-          <Icon className="size-3.5" aria-hidden="true" />
-          <span>{count}</span>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent
-        ref={panel}
-        tabIndex={-1}
-        collisionPadding={12}
-        side="bottom"
-        sideOffset={4}
-        onPointerDownOutside={(event) => {
-          if (
-            event.target instanceof Node &&
-            trigger.current?.contains(event.target)
-          ) {
+          onClick={(event) => {
             event.preventDefault();
-          }
-        }}
-        className="w-72 max-h-[var(--radix-tooltip-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain break-words border bg-popover text-popover-foreground p-3 shadow-md [&_svg]:hidden!"
-      >
-        <p className="text-sm font-semibold">{name}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{heading}</p>
-        <ul className="mt-2 flex flex-wrap gap-1">{children}</ul>
-      </TooltipContent>
-    </Tooltip>
+            activated.current = !activated.current;
+            setOpen(activated.current);
+          }}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="relative gap-1 tabular-nums text-[var(--app-binding-strong)] has-[>svg]:px-1 @max-[10rem]:has-[>svg]:px-0.5 @max-[10rem]:gap-0.5"
+            aria-label={label}
+            onKeyDown={(event) => {
+              // Keep focus on the trigger so Tab and Escape still dismiss the tooltip.
+              const list = panel.current;
+              if (!open || !list || list.scrollHeight <= list.clientHeight)
+                return;
+              switch (event.key) {
+                case "Home":
+                  list.scrollTop = 0;
+                  break;
+                case "End":
+                  list.scrollTop = list.scrollHeight;
+                  break;
+                case "PageDown":
+                  list.scrollTop += list.clientHeight;
+                  break;
+                case "PageUp":
+                  list.scrollTop -= list.clientHeight;
+                  break;
+                case "ArrowDown":
+                  list.scrollTop += 32;
+                  break;
+                case "ArrowUp":
+                  list.scrollTop -= 32;
+                  break;
+                default:
+                  return;
+              }
+              event.preventDefault();
+            }}
+            ref={trigger}
+            aria-expanded={open}
+          >
+            <Icon className="size-3.5" aria-hidden="true" />
+            <span>{count}</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent
+          ref={panel}
+          tabIndex={-1}
+          collisionPadding={12}
+          side="bottom"
+          sideOffset={4}
+          onPointerDownOutside={(event) => {
+            if (
+              event.target instanceof Node &&
+              trigger.current?.contains(event.target)
+            ) {
+              event.preventDefault();
+            }
+          }}
+          className="w-72 max-h-[var(--radix-tooltip-content-available-height)] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain break-words border bg-popover text-popover-foreground p-3 shadow-md [&_svg]:hidden!"
+        >
+          <p className="text-sm font-semibold">{name}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{heading}</p>
+          <ul className="mt-2 flex flex-wrap gap-1">{children}</ul>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
