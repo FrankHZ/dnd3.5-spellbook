@@ -107,7 +107,16 @@ async function render(
           rulebook: options.book ?? book,
           displayName: lang === "zh" ? "玩家手册" : "Player's Handbook",
           lang,
-          classNamesWithEnglish: options.withEnglish ?? false,
+          meta: {
+            i18n: { lang: "zh" },
+            domains: { 7: { name: "晨光" } },
+            classes: {},
+            rulebooks: {},
+            schools: {},
+            subschools: {},
+            descriptors: {},
+          },
+          sourceNamesWithEnglish: options.withEnglish ?? false,
           selected: true,
           stats,
           onCheckedChange: () => {},
@@ -210,6 +219,34 @@ describe("publication card", () => {
     expect(await render(known, "zh", { withEnglish: true })).toContain(
       "首个职业 - First",
     );
+  });
+
+  it("counts distinct definitions per book and uses localized metadata with English fallback", async () => {
+    const dawn = { domainId: 7, name: "Dawn", slug: "dawn" };
+    const evidence = {
+      coverage: "bounded-candidates" as const,
+      inventoryComplete: false as const,
+      supported: [dawn, dawn, { domainId: 8, name: "Night", slug: "night" }],
+    };
+    const stats = { ...known, domainSources: evidence };
+    const html = await render(stats);
+    expect(html).toContain("2 confirmed domains");
+    expect(html.match(/>Dawn</g)).toHaveLength(1);
+    expect(html).not.toContain("晨光");
+    expect(await render(stats, "zh")).toContain("晨光</li>");
+    const bilingual = await render(stats, "zh", { withEnglish: true });
+    expect(bilingual).toContain("已确认 2 个领域");
+    expect(bilingual).toContain("晨光 - Dawn");
+    expect(bilingual).toContain(">Night</li>");
+    expect(
+      await render({
+        ...stats,
+        domainSources: { ...evidence, supported: [dawn] },
+      }),
+    ).toContain("1 confirmed domain for");
+    expect(
+      await render({ ...stats, domainSources: { ...evidence, supported: [] } }),
+    ).not.toContain("confirmed domain");
   });
 
   it("omits cover image elements even when publicationImage metadata is present", async () => {

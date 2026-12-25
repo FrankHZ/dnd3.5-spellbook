@@ -146,7 +146,8 @@ function PublicationGrid({
           rulebook={rulebook}
           displayName={getRulebookDisplay(meta, rulebook, lang).name}
           lang={lang}
-          classNamesWithEnglish={
+          meta={meta}
+          sourceNamesWithEnglish={
             displayPrefs.zhDisplay.classDomainLabelsWithEnglish
           }
           selected={selectedRulebookSet.has(rulebook.id)}
