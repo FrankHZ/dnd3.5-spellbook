@@ -35,6 +35,30 @@ function facet(
 }
 
 describe("spell mechanic display", () => {
+  it.each(["partial", "review"] as const)(
+    "uses a whole Chinese value only for a matching %s source",
+    (displayCoverage) => {
+      const raw = "Before sunrise";
+      const translationZh = { rawText: raw, text: "日出前" };
+      const value = facet({ displayCoverage, normalizedText: null, translationZh });
+      const options = { raw, language: "zh-CN", t, facet: value };
+      for (const field of [
+        "castingTime", "range", "target", "effect", "area", "duration", "savingThrow", "spellResistance",
+      ] as const) {
+        const display = getSpellMechanicDisplayValue;
+        expect(display({ ...options, field })).toBe("日出前");
+        expect(display({ ...options, field, language: "en" })).toBe(raw);
+        expect(display({ ...options, field, raw: raw + " " })).toBe(raw + " ");
+        expect(display({ ...options, field, facet: undefined })).toBe(raw);
+        expect(display({ ...options, field, facet: facet({ displayCoverage, normalizedText: null }) })).toBe(raw);
+        expect(display({ ...options, field, facet: { ...value, translationZh: { rawText: raw, text: " " } } })).toBe(raw);
+      }
+      expect(getSpellMechanicDisplayValue({
+        ...options, field: "castingTime", facet: facet({ translationZh }),
+      })).toBe("1个标准动作");
+    },
+  );
+
   it.each([
     ["target", "You", "你", "text"],
     ["target", "One creature", "一个生物", "creature"],

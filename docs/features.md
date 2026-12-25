@@ -208,9 +208,9 @@ Current behavior:
   the detail row. These fields do not contribute filter buckets. New phrases
   require complete metadata from a separately accepted content projection.
   Replay the fixed first batch from revision `78f3395` with its pinned parser
-- partial, review, unsupported, and legacy facets preserve the authoritative
-  raw source field; structured secondary notes remain only for raw fallback
-  fields so complete display values do not repeat the same qualifiers
+- Chinese detail can show a separately reviewed [whole translation](i18n.md)
+  for a partial or review facet. English and unmatched values retain raw
+  text. Structured secondary notes still follow the original facet coverage
 
 Key code:
 

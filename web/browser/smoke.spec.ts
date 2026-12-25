@@ -18,6 +18,7 @@ test("detail preserves table semantics and partial duration metadata", async ({
   page,
 }) => {
   await page.goto("/spells/42");
+  await expect(page.getByText(/Seven beats.*silver bell.*see text/)).toBeVisible();
   await expect(
     page.getByRole("term").filter({ hasText: "Duration" }),
   ).toBeVisible();
@@ -135,6 +136,8 @@ test.describe("390px touch", () => {
     await page.goto("/spells/42");
     await expect(page.getByRole("heading", { name: /欧泊射线/ })).toBeVisible();
     await expect(page.getByText("可解除")).toBeVisible();
+    await expect(page.getByText("7拍，圈内每有一枚银铃就额外增加1拍（见正文）")).toBeVisible();
+    await expect(page.getByText(/Seven beats/)).toHaveCount(0);
     await expect(page.getByRole("cell", { name: "Glow" })).toBeVisible();
     const bounds = await page.getByRole("table").boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);

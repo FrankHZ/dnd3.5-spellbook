@@ -282,6 +282,13 @@
       "requiresSqlite": true,
       "writeCapable": false
     },
+    "rules:content:translations": {
+      "module": "rules-content",
+      "lifecycle": "maintained-local",
+      "requiresLocalData": true,
+      "requiresSqlite": true,
+      "writeCapable": false
+    },
     "rules:content:mechanics": {
       "module": "rules-content",
       "lifecycle": "maintained-local",

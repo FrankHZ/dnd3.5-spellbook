@@ -277,6 +277,8 @@ export type SpellMechanicDetailFacet = {
   flags: Record<string, boolean | string>;
   normalizedText: string | null;
   displayCoverage: SpellMechanicDisplayCoverage;
+  /** Independently reviewed whole value, bound to the unmodified source. */
+  translationZh?: { rawText: string; text: string };
 };
 
 export type SpellMechanicDetailMetadata = {

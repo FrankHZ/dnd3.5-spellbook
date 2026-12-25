@@ -42,9 +42,22 @@ export const spell: SpellDetailView = {
     corrupt: false,
   },
   casting: {
+    castingTime: "Seven beats, plus one beat for each silver bell in the circle (see text)",
     range: "37 feet",
     duration: "3 rounds",
     mechanics: {
+      castingTime: {
+        category: "special",
+        amount: null,
+        unit: null,
+        flags: {},
+        normalizedText: null,
+        displayCoverage: "review",
+        translationZh: {
+          rawText: "Seven beats, plus one beat for each silver bell in the circle (see text)",
+          text: "7拍，圈内每有一枚银铃就额外增加1拍（见正文）",
+        },
+      },
       range: {
         category: "fixed",
         amount: 37,
