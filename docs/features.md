@@ -331,7 +331,10 @@ Current behavior:
   defaults. Browse, Search and prepared recommendations start with classes
   available through `/api/classes` under the current prestige setting. With
   the switch on, one confirmed source in the effective books suffices. PHB
-  classes are exempt. Candidates without evidence stay visible as unverified
+  classes are exempt. Candidates without evidence stay visible as unverified.
+  The picker lists only 3.5 books. With filtering on, a 3.0 source can qualify
+  through an existing explicit book ID if the class also has spells in the
+  effective book set. A source alone never adds a class to that set
 - the independent domain switch also defaults to off and resets with publication
   defaults. Browse, Search and prepared recommendations only offer domains from
   `/api/domains`. With filtering on, any confirmed definition in the response's

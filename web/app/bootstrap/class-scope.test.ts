@@ -63,6 +63,20 @@ describe("class source scope", () => {
       ]).candidates,
     ]).toEqual(core);
   });
+  it("intersects source books with the available spell union across editions", () => {
+    const stats = [book(96, [68, 69]), book(47, [725]), book(54, [164])];
+    const current = available([6, 54], [1, 68, 69, 725]);
+    expect([...classScope(current, false, stats).candidates]).toEqual([1, 68, 69, 725]);
+    const restricted = classScope(current, true, stats);
+    expect([...restricted.candidates]).toEqual([1]);
+    expect(restricted.unknown.size).toBe(0);
+    const mixed = available([6, 54, 96], [1, 68, 69, 164, 725]);
+    expect([...classScope(mixed, true, stats).candidates]).toEqual([1, 68, 69, 164]);
+    // A source book alone cannot create availability for a class.
+    expect([...classScope(available([47], []), true, stats).candidates]).toEqual([]);
+    expect([...classScope(available([6, 47], [1, 725]), true, stats).candidates])
+      .toEqual([1, 725]);
+  });
   it("retains uncovered 3.0 identities and supports missing stats", () => {
     expect([
       ...classScope(available([300], [99]), true, sources).unknown,

@@ -178,7 +178,8 @@ evidence and reproduction example.
 
 ## Accepted Mapping Import
 
-Run the two checks separately from the checkout root. Both default to readonly
+Use the first command for the class mapping. The independent second command
+is only for the #781 Ardent correction. Both default to readonly
 and require existing files. Relative DB paths resolve from the checkout root
 even from `data-tools` (omit `-w data-tools` there). Use the independent private
 Git checkout selected by `DATA_REPO_PATH`. Never supply app-state.
@@ -196,10 +197,9 @@ An exact result returns `after` and writes nothing on repeat.
 ### Publication identity
 
 The loader checks committed Git text against working files (allowing CRLF),
-then validates the complete frozen set of 84 version keys, class and book IDs,
-class names, slugs, prestige flags, edition and page leads against readonly
-rules. There is no revision override.
-Three fixed handoffs establish the mapping.
+then validates 97 version keys, class and book IDs, class names, slugs,
+prestige flags, editions and page leads against readonly rules. There is no
+revision override. The first 84 rows come from three fixed handoffs.
 
 - #619 base at `efe2083c0f5049aabce561517f3f02b9901ba07b`.
 - [Five accepted #632 relationships](https://github.com/FrankHZ/dnd3.5-spellbook/issues/632#issuecomment-6217702823)
@@ -218,21 +218,44 @@ Three fixed handoffs establish the mapping.
 | Jester | `109:861:975` | Publisher class and table listings |
 | Sha'ir | `109:864:978` | Publisher listings. Nearby gen errata do not name the class |
 
-An empty migrated overlay receives all 84 rows. A missing mapping schema can
-be checked as empty but requires the maintained migration before apply.
-The exact #619 state (`original`) advances nine rows. The exact #632 state
-(`previous`) advances only variants 26, 669, 975 and 978, preserving all other
-80 rows including evidence. Import metadata advances with the rows. The
-immediate transaction rechecks the predecessor and validates the complete
-result. Foreign metadata, mixed or edited rows, partial schema and downgrades
-are rejected. The result is 73 supported relationships for 69 classes, 11
-exclusions and zero uncertainties within this bounded inventory.
+### Indexed classes across editions
 
-`/api/rulebooks/publication-stats` returns public relationships and counts,
-keeps `inventoryComplete` false and omits private evidence. Spell availability
-is independent of publication identity. With source restrictions enabled,
-known classes outside the selected publications are filtered by the existing
-class scope. A newly generated content DB still requires the mapping import.
+[The #823 decision](https://github.com/FrankHZ/dnd3.5-spellbook/issues/823)
+at `02d5dabfe13bc3b766abe0c113d7818cf459a9b7` adds 13 publication identities.
+Each must have exactly one rules variant across editions. The check also
+binds the book and edition names. Beastmaster has a book-local CHM entry
+in Complete Adventurer (3.5). Its available spells come from 3.0 books.
+The other 12 use the user-authorized rules variant alone. Missing or partial
+CHM listings do not corroborate those entries. No original-book text or
+mechanics review is implied.
+
+The supported class IDs must exactly match the distinct IDs in
+`idx_spell_class_level`. The index establishes coverage only. The fixed
+decisions establish publication identity independently of which books
+contain spells. A changed index inventory or an extra variant for a new
+class requires review. The result has 86 supported relationships for 82
+classes, 11 exclusions and zero uncertainties within this bounded inventory.
+
+| Exact predecessor | Mapping changes |
+| --- | --- |
+| Empty migrated overlay | Insert 97 rows |
+| #619 (`original`) | Promote nine earlier decisions and insert 13 rows |
+| #632 (`publisher`) | Promote four #781 decisions and insert 13 rows |
+| #781 (`previous`) | Insert 13 rows, preserving all 84 earlier rows and their evidence |
+
+A missing mapping schema checks as empty and requires the maintained
+migration before apply. The immediate transaction rechecks the complete
+predecessor, matches by variant ID, advances import metadata and verifies
+the result and write count. Foreign metadata, mixed or edited rows, partial
+schema and downgrades are rejected. A fresh content build needs this import.
+
+`/api/rulebooks/publication-stats` includes the supported 3.0 sources alongside
+3.5 books, keeps `inventoryComplete` false and omits private evidence.
+The picker still lists only 3.5 books with spells. With restrictions on,
+a known non-PHB class needs both spell availability and a supported source
+in the effective book set. Existing explicit book IDs can include 3.0.
+Clearing all books uses the default core scope. Out-of-scope selections in
+old links remain active and removable.
 
 ### Isolated Ardent relationship
 
@@ -258,15 +281,17 @@ even with normalized spell reads. Both databases must be activated together.
    acceptance, explicit operator authorization for the intended writes and
    a successful isolated rehearsal. Quiesce consumers and preserve a matched
    backup of both DBs and the corresponding manifest and private revision.
-2. Run both checks. Append `--apply` separately to the mapping command and
-   then to the Ardent command. Rerun both checks and verify the publication,
-   class, browse, search and detail consumers before serving traffic.
-3. A failed transaction rolls back its own step. If the mapping already
-   committed, confirm both states and retry the pending step after resolving
-   the failure. For unexpected partial state or full rollback, restore the
-   matched backup set offline, verify both checks and repeat the rehearsal.
-   Reverting code alone cannot restore rows.
-4. After authorized activation, archive the unchanged correction and refresh
+2. For #823 run only the mapping check against the matched DBs. After
+   acceptance and write authorization, append `--apply` to that command.
+   Repeat the check and confirm `after`, 97 rows and no pending changes.
+   Verify publication statistics, class availability and source filtering
+   before serving traffic. For an independently authorized #781 correction,
+   check, apply and recheck `--ardent` separately after mapping.
+3. A failed transaction rolls back its own step. For unexpected partial
+   state or full rollback, restore the matched backup set offline, verify
+   the restored predecessor and repeat the rehearsal. Reverting code alone
+   cannot restore rows.
+4. Only for #781, after authorized activation, archive the unchanged correction and refresh
    and verify the rules manifest under the normal handoff process. Its SQL
    and JSONL scan does not validate this dedicated JSON decision. Retain the
    separate `--ardent` check. Future full builds must use corrected rules and
@@ -279,4 +304,7 @@ and `node --import tsx data-tools/src/class-sources/closeout-tests.ts`.
 Both are included in `npm run test:data-tools`. After `npm run ci:prepare`
 and `npm run build:server`, run
 `npm run -w server test -- --run tests/class-source-closeout.test.ts tests/publication-stats-upgrade.test.ts tests/publication-stats.test.ts tests/classes.test.ts`.
-These use disposable synthetic SQLite fixtures.
+These use disposable synthetic SQLite fixtures. For the source filter,
+run `npm run -w web test -- --run app/bootstrap/class-scope.test.ts` and the
+[browser suite](../modules/web.md) with `class-source-scope.spec.ts` after
+building the web client.

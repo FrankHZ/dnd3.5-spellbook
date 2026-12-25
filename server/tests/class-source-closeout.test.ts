@@ -61,14 +61,26 @@ async function checkReaders(hasArdent: boolean) {
   }
 }
 
-it("closes the four source gaps and removes only Ardent from both spell readers", async () => {
+it("includes mapped 3.0 sources without expanding the picker or changing spell availability", async () => {
   fs.mkdirSync(inputs);
   stage("prepare");
   const db = new Database(rules);
   try {
-    for (const id of [22, 75, 98, 109, 500, 501, 502, 503])
+    for (const id of [22, 54, 75, 98, 109, 500, 501, 502, 503])
       db.prepare("INSERT OR IGNORE INTO dnd_rulebook(id,dnd_edition_id,name,abbr,description,official_url,slug) VALUES(?,1,?,'SYN','','',?)")
         .run(id, `Book ${id}`, `book-${id}`);
+    db.exec("INSERT INTO dnd_dndedition VALUES(2,'Legacy','DnD 3.0','legacy',0)");
+    for (const id of [19, 33, 37, 47, 94, 96, 999])
+      db.prepare("INSERT INTO dnd_rulebook(id,dnd_edition_id,name,abbr,description,official_url,slug) VALUES(?,2,?,'SYN','','',?)")
+        .run(id, `Book ${id}`, `book-${id}`);
+    const legacySpell = db.prepare(`INSERT INTO dnd_spell(added,rulebook_id,name,school_id,description,slug,description_html)
+      VALUES ('2020-01-01',96,'Legacy fixture',1,'','legacy-fixture','')`).run().lastInsertRowid;
+    for (const id of [68, 69, 725, 164]) {
+      db.prepare("INSERT INTO dnd_characterclass VALUES(?,?,?,?,'','')").run(id, `Class ${id}`, `class-${id}`, Number(id > 69));
+      // 725 has only 3.5 spells, 164 only 3.0 spells. Neither book grants its own class.
+      if (id !== 164) db.prepare("INSERT INTO idx_spell_class_level VALUES(100,?,3,6,1,'')").run(id);
+      if (id !== 725) db.prepare("INSERT INTO idx_spell_class_level VALUES(?,?,3,96,2,'')").run(legacySpell, id);
+    }
     for (const [id, name] of [[861, "Jester"], [864, "Sha'ir"]] as const) {
       db.prepare("INSERT INTO dnd_characterclass VALUES(?,?,?,0,'','')").run(id, name, `class-${id}`);
       db.prepare("INSERT INTO idx_spell_class_level VALUES(1,?,3,6,1,'')").run(id);
@@ -76,21 +88,45 @@ it("closes the four source gaps and removes only Ardent from both spell readers"
   } finally { db.close(); }
 
   const before = await available();
-  expect(before).toEqual(expect.arrayContaining([21, 861, 864]));
+  expect(before).toEqual(expect.arrayContaining([21, 68, 69, 861, 864]));
+  expect(before).not.toContain(725);
+  const classes = async (books: string) => get(`/api/classes?includePrestige=true&rulebookIds=${books}`);
+  const scopes = ["", "6,54", "96", "6,47,54,96"];
+  const initial = await Promise.all(scopes.map(classes));
+  const addedIds = (i: number) => initial[i].items.map((row: { id: number }) => row.id)
+    .filter((id: number) => [68, 69, 725, 164].includes(id)).sort((a: number, b: number) => a - b);
+  expect(addedIds(0)).toEqual([68, 69, 725]);
+  expect(addedIds(1)).toEqual([68, 69, 725]);
+  expect(addedIds(2)).toEqual([68, 69, 164]);
+  expect(addedIds(3)).toEqual([68, 69, 164, 725]);
+  expect(initial[3].rulebookIds).toEqual([6, 47, 54, 96]);
   const old = await stats();
+  const legacy = [19, 33, 37, 47, 94, 96];
+  expect(old.some((b) => legacy.includes(b.rulebookId))).toBe(false);
   expect(old.reduce((sum, b) => sum + b.classSources.uncertainCandidateCount, 0)).toBe(4);
   expect(stage("mapping").changed).toBe(true);
   expect(await available()).toEqual(before);
+  expect(await Promise.all(scopes.map(classes))).toEqual(initial);
   const items = await stats();
+  expect(items.filter((b) => legacy.includes(b.rulebookId)).map((b) => b.rulebookId)).toEqual(legacy);
+  expect(items.some((b) => b.rulebookId === 999)).toBe(false);
+  expect((await get("/api/rulebooks")).items.every((b: { edition: { system: string } }) =>
+    b.edition.system === "DnD 3.5")).toBe(true);
+  expect(items.every((b) => !b.classSources.inventoryComplete)).toBe(true);
   const supported = items.flatMap((b) => b.classSources.supported);
-  expect(supported).toHaveLength(73);
-  expect(new Set(supported.map((row) => row.classId)).size).toBe(69);
+  expect(supported).toHaveLength(86);
+  expect(new Set(supported.map((row) => row.classId)).size).toBe(82);
   expect(items.reduce((n, b) => n + b.classSources.excludedCandidateCount, 0)).toBe(11);
   expect(items.every((b) => b.classSources.uncertainCandidateCount === 0)).toBe(true);
-  for (const [book, classId, variantId] of [[98,37,26], [22,462,669], [109,861,975], [109,864,978]])
+  for (const [book, classId, variantId] of [
+    [98,37,26], [22,462,669], [109,861,975], [109,864,978],
+    [19,461,515], [33,778,887], [33,779,888], [33,781,890], [33,784,893],
+    [33,785,894], [37,124,163], [37,132,171], [47,725,819], [54,164,203],
+    [94,466,523], [96,68,85], [96,69,87],
+  ])
     expect(items.find((b) => b.rulebookId === book)?.classSources.supported)
       .toContainEqual(expect.objectContaining({ classId, variantId, relation: "class-entry" }));
-  for (const token of ["evidenceJson", "investigation", "acceptance", "sourceIds", "class-sources/", inputs])
+  for (const token of ["evidenceJson", "investigation", "acceptance", "sourceIds", "decisionRevision", "review", "directory", "basis", "class-sources/", inputs])
     expect(JSON.stringify(items)).not.toContain(token);
 
   await checkReaders(true);

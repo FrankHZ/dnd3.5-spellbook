@@ -2,13 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { localDataDir, repoRoot } from "../shared/env";
-import { importClassSources, loadClassSourceCloseout } from "./import";
+import { importClassSources, loadIndexedClassSources } from "./import";
 import { patchArdent } from "./ardent";
 
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "class-sources:import --rules-db <file> --content-db <file> [--ardent] [--apply]\nDefault: readonly #619 + #632 + #781 mapping check. --ardent separately checks the fixed rules/index/content correction. --apply installs the selected change only from an exact predecessor; exact new state writes nothing. Relative DB paths resolve from checkout root; DATA_REPO_PATH selects private Git inputs. --apply requires separate operator write authorization.",
+    "class-sources:import --rules-db <file> --content-db <file> [--ardent] [--apply]\nDefault: readonly #619 + #632 + #781 + #823 mapping check. --ardent separately checks the fixed rules/index/content correction. --apply installs the selected change only from an exact predecessor; exact new state writes nothing. Relative DB paths resolve from checkout root; DATA_REPO_PATH selects private Git inputs. --apply requires separate operator write authorization.",
   );
 } else {
   let rules: Database.Database | undefined,
@@ -53,7 +53,7 @@ if (args.includes("--help")) {
       console.log(JSON.stringify(patchArdent(localDataDir(), rulesPath, contentPath, apply), null, 2));
     } else {
       rules = new Database(rulesPath, { readonly: true, fileMustExist: true });
-      const handoff = loadClassSourceCloseout(localDataDir(), rules);
+      const handoff = loadIndexedClassSources(localDataDir(), rules);
       content = new Database(contentPath, {
         readonly: !apply,
         fileMustExist: true,

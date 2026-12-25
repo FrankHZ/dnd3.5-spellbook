@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import Database from "better-sqlite3";
-import { acceptedClassSourceRevision, importClassSources, loadAcceptedClassSources } from "./import";
+import { indexedRevision, loadIndexedClassSources, acceptedClassSourceRevision, importClassSources, loadAcceptedClassSources } from "./import";
 import { createClassSourceFixture, seedPreviousClassSources } from "./import-test-fixture";
 import { repoRoot } from "../shared/env";
 
@@ -45,6 +45,45 @@ try {
   ]) {
     writable.exec(mutate!);
     try { assert.throws(load); } finally { writable.exec(restore!); }
+  }
+  const loadIndexed = () => fixture.withGit(() => loadIndexedClassSources(temp, rules));
+  const indexed = loadIndexed();
+  assert.equal(indexed.revision, indexedRevision);
+  assert.equal(indexed.rows.length, 97);
+  const oldIds = new Set(indexed.previous.rows.map((row) => row.variantId));
+  assert.deepEqual(indexed.rows.filter((row) => oldIds.has(row.variantId)), indexed.previous.rows);
+  const additions = indexed.rows.filter((row) => !oldIds.has(row.variantId));
+  assert.equal(additions.length, 13);
+  for (const row of additions) {
+    const { decision } = JSON.parse(row.evidenceJson);
+    assert.equal(decision.basis, row.variantId === 203 ? "chm-entry" : "rules-variant");
+    assert.equal(row.disposition, "supported");
+  }
+  const file = path.join(temp, "class-sources/issue-823/decisions.json");
+  const fixed = fs.readFileSync(file);
+  fs.appendFileSync(file, " ");
+  assert.throws(loadIndexed, /Changed accepted input/);
+  fs.writeFileSync(file, fixed);
+  for (const sql of [
+    "UPDATE dnd_characterclassvariant SET page=5 WHERE id=85",
+    "UPDATE dnd_rulebook SET name='different' WHERE id=96",
+    "UPDATE dnd_rulebook SET dnd_edition_id=1 WHERE id=33",
+    "UPDATE dnd_dndedition SET name='changed' WHERE id=2",
+    "UPDATE dnd_characterclass SET prestige=0 WHERE id=164",
+    "UPDATE dnd_characterclass SET slug='changed' WHERE id=461",
+    "DELETE FROM dnd_characterclassvariant WHERE id=894",
+    "INSERT INTO dnd_characterclassvariant VALUES(9999,785,54,1)",
+    "DELETE FROM idx_spell_class_level WHERE class_id=69",
+    "INSERT INTO idx_spell_class_level VALUES(99999)",
+  ]) {
+    const writer = new Database(rules.serialize());
+    writer.exec(sql);
+    const reader = new Database(writer.serialize(), { readonly: true });
+    writer.close();
+    try {
+      assert.throws(() => fixture.withGit(() => loadIndexedClassSources(temp, reader)),
+        /Stale or ambiguous|coverage changed/);
+    } finally { reader.close(); }
   }
   writable.close();
   db.exec("CREATE TABLE SpellContent(id TEXT PRIMARY KEY, descriptionText TEXT); INSERT INTO SpellContent VALUES('keep','canonical'); CREATE TABLE ProtectedOverlay(id INTEGER,text TEXT); INSERT INTO ProtectedOverlay VALUES(1,'Chinese/summary/FTS sentinel');");
@@ -118,6 +157,40 @@ try {
   assert.equal(importClassSources(db, handoff, true).changed, true); // clean install
   assert.deepEqual(snapshot(), next);
   db.exec("DELETE FROM ClassSourceMapping; DELETE FROM ClassSourceImport");
+  db.exec("DROP TRIGGER track_upgrade");
+  for (const [prior, changes] of [
+    ["empty", 98], ["original", 23], ["publisher", 18], ["previous", 14],
+  ] as const) {
+    db.exec("DELETE FROM ClassSourceMapping; DELETE FROM ClassSourceImport");
+    if (prior === "original") seedPreviousClassSources(db, handoff);
+    if (prior === "publisher") importClassSources(db, handoff, true);
+    if (prior === "previous") importClassSources(db, indexed.previous, true);
+    assert.equal(importClassSources(db, indexed).predecessor, prior);
+    const initial = snapshot();
+    assert(importClassSources(db, indexed).wouldChange);
+    assert.deepEqual(snapshot(), initial);
+    if (prior === "previous") {
+      db.exec("CREATE TRIGGER side_effect AFTER INSERT ON ClassSourceMapping BEGIN DELETE FROM ProtectedOverlay; END");
+      assert.throws(() => importClassSources(db, indexed, true), /side effects/);
+      assert.deepEqual(snapshot(), initial);
+      assert.equal(db.prepare("SELECT COUNT(*) FROM ProtectedOverlay").pluck().get(), 1);
+      db.exec("DROP TRIGGER side_effect");
+      db.exec("UPDATE ClassSourceMapping SET evidenceJson='{}' WHERE variantId=26");
+      assert.throws(() => importClassSources(db, indexed, true), /differs/);
+      db.prepare("UPDATE ClassSourceMapping SET evidenceJson=? WHERE variantId=26")
+        .run(indexed.previous.rows.find((row) => row.variantId === 26)!.evidenceJson);
+    }
+    const total = () => db.prepare("SELECT total_changes()").pluck().get() as number;
+    const start = total();
+    assert(importClassSources(db, indexed, true).changed);
+    assert.deepEqual(snapshot().rows, indexed.rows);
+    assert(!importClassSources(db, indexed, true).changed);
+    assert.equal(total() - start, changes);
+    assert.throws(() => importClassSources(db, indexed.previous, true), /metadata/);
+    db.exec("DELETE FROM ClassSourceMapping WHERE variantId=85");
+    assert.throws(() => importClassSources(db, indexed, true), /differs/);
+  }
+  db.exec("DELETE FROM ClassSourceMapping; DELETE FROM ClassSourceImport");
   db.close();
   const cli = (cwd: string, args: string[]) => spawnSync(process.execPath,
     ["--import", "tsx", path.join(repoRoot(), "data-tools/src/class-sources/import-cli.ts"), ...args], {
@@ -129,6 +202,8 @@ try {
   const check = cli(repoRoot(), args);
   assert.equal(check.status, 0, check.stderr);
   assert.equal(JSON.parse(check.stdout).wouldChange, true);
+  assert.equal(JSON.parse(check.stdout).handoffRevision, indexedRevision);
+  assert.equal(JSON.parse(check.stdout).rows, 97);
   assert.deepEqual(fs.readFileSync(contentPath), bytes);
   const apply = cli(repoRoot(), [...args, "--apply"]);
   assert.equal(apply.status, 0, apply.stderr);
@@ -146,7 +221,7 @@ try {
   assert.notEqual(cli(repoRoot(), ["--rules-db", fixture.rulesPath, "--content-db", wrongRole, "--apply"]).status, 0);
   assert.deepEqual(fs.readFileSync(wrongRole), roleBefore);
   assert.notEqual(cli(repoRoot(), [...args, "--revision", "arbitrary"]).status, 0);
-  console.log("class-source upgrade checks passed: fixed inputs, nine/five keys, empty/old/new, 79 preserved, drift, transaction recheck, rollback, repeat, CLI root/package and role guards");
+  console.log("class-source upgrade checks passed: fixed inputs, indexed coverage, all predecessors, 84 preserved, drift, transaction recheck, rollback, repeat, CLI root/package and role guards");
 } finally {
   if (db.open) db.close(); rules.close(); if (writable.open) writable.close();
   fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
