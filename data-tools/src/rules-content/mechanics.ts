@@ -1,3 +1,8 @@
+const { SPELL_SAVING_THROW_PHRASES, SPELL_RESISTANCE_PHRASES } =
+  require("@dnd/contracts") as typeof import("@dnd/contracts", {
+    with: { "resolution-mode": "import" },
+  });
+
 export const MECHANIC_TYPES = [
   "casting_time",
   "range",
@@ -49,6 +54,8 @@ const RANGE_DEFINITIONS = {
 } as const;
 
 const DISPLAY_PHRASES: Partial<Record<MechanicType, string[]>> = {
+  saving_throw: [...SPELL_SAVING_THROW_PHRASES.keys()],
+  spell_resistance: [...SPELL_RESISTANCE_PHRASES.keys()],
   target: [
     "You",
     "One creature",
