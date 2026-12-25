@@ -270,6 +270,39 @@ release. An exact repeat makes no writes. A failed transaction rolls back,
 so investigate any mismatch before retrying. Restore the paired backup before
 reverting a compatible API.
 
+#### Second mechanic batch
+
+Use the reviewed #824 checkout with both public commits and the private
+history required above, including the accepted [version-specific
+bodies](cross-book-corrections.md#version-specific-bodies). Build the local
+contracts first. With writers stopped, check the paired backup and rehearse on
+a separate copy before any authorized activation.
+
+```sh
+npm run -w contracts build
+npm run -w data-tools rules:content:mechanics:second -- --rules-db <absolute-rules-file> --content-db <absolute-content-file>
+```
+
+This command runs the first generator from the pinned `78f3395` Git objects
+in a temporary directory. It checks the common rules reader, the current
+generator against `7eb3dde389f61e92acfb9b760e3f67fcb04bae45` and the loaded
+contract phrase maps against that commit. It requires the completed Ardent
+removal and the #795 receipt and effective rows. The original command remains
+bound to #785. Missing objects, a different generator, mixed rows or stale
+search block the upgrade.
+
+Expect `before` with 2,226 issues or `after` with 1,940. The same transaction
+and separate `--apply` authorization above apply. Verify 1,458 display changes
+and 286 resolved reviews across 40,776 facets, 15,850 current search documents
+and unchanged membership for all 25 filter keys. Check source mappings with
+their owners and compare text, summaries, lists and historical build metadata
+against the backup. Check the compatible detail API and older-client fallback
+for complete phrases and compound ranges. Repeat for `after` and
+`changed: false`. Serialize this operation with source imports. A rollback
+can leave different bytes in unused SQLite pages. For exact file recovery,
+stop access, restore the verified snapshot and recheck `before` before
+reverting the API.
+
 ### Fixed Content Sequence
 
 For a prepared and accepted rules/manifest/generation handoff, `content:sequence`
