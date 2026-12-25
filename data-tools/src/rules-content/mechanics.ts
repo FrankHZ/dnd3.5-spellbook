@@ -53,6 +53,11 @@ const RANGE_DEFINITIONS = {
   unlimited: "Unlimited",
 } as const;
 
+const RANGE_ALIASES: Record<string, string[]> = {
+  close: ["close (25 ft + 5 ft / 2 levels)", "close (25ft. + 5ft./2 levels)"],
+  medium: ["medium (100 ft + 10 ft / level)"],
+};
+
 const DISPLAY_PHRASES: Partial<Record<MechanicType, string[]>> = {
   saving_throw: [...SPELL_SAVING_THROW_PHRASES.keys()],
   spell_resistance: [...SPELL_RESISTANCE_PHRASES.keys()],
@@ -140,6 +145,37 @@ const DISPLAY_PHRASES: Partial<Record<MechanicType, string[]>> = {
     "Up to two 10-ft. cubes/level (S)",
   ],
   range: ["Melee attack", "Personal or touch", "Personal and touch"],
+  duration: [
+    "Concentration + 1 round/level",
+    "Concentration, up to 1 round/level",
+    "Concentration, up to 1 round/level (D)",
+    "Concentration (maximum of 1 round/level) plus 1 round",
+    "Concentration, up to 1 round/level + 1 round",
+    "Concentration, up to 10 min./level (D)",
+    "One day/level",
+    "One day/level (D)",
+    "End of turn",
+    "1 hour/level (D) or until discharged",
+    "1 hour/level (D) or until expended",
+    "1 hour/level or until discharged",
+    "Instantaneous; see text",
+    "1 minute/level or until discharged",
+    "Permanent; see text",
+    "Permanent until discharged",
+    "Permanent until discharged (D)",
+    "Permanent until triggered",
+    "Permanent until triggered, then 1 round/level",
+    "1d4+1 rounds",
+    "1 round/level (D); see text",
+    "1 round/level or until discharged",
+    "1 round/level, or until discharged",
+    "1 round/level or until discharged (D)",
+    "1 round/level; see text",
+    "1 round/3 levels",
+    "1 round/2 levels",
+    "Stance",
+    "10 minutes/level or until discharged",
+  ],
 };
 
 export function normalizeMechanicValue(
@@ -285,15 +321,11 @@ function parseRange(raw: string | null | undefined) {
   if (!text) return mechanic("empty", { displayCoverage: "empty" });
 
   for (const [category, normalizedText] of Object.entries(RANGE_DEFINITIONS)) {
-    const exactForms =
-      category === "close"
-        ? ["close", "close (25 ft. + 5 ft./2 levels)"]
-        : category === "medium"
-          ? ["medium", "medium (100 ft. + 10 ft./level)"]
-          : category === "long"
-            ? ["long", "long (400 ft. + 40 ft./level)"]
-            : [category];
-    if (exactForms.includes(text)) {
+    if (
+      text === category ||
+      text === normalizedText.toLowerCase() ||
+      RANGE_ALIASES[category]?.includes(text)
+    ) {
       return mechanic(category, {
         normalizedText,
         displayCoverage: "complete",

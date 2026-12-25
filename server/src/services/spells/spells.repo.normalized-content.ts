@@ -728,6 +728,11 @@ function toLegacyShapedSpell(
   } as LegacyShapedSpell;
 }
 
+// Old clients reconstruct durations from category, amount and flags. Only
+// the original complete grammar can be reconstructed without losing clauses.
+const SIMPLE_DURATION =
+  /^(?:Instantaneous|Permanent|Concentration|\d+ (?:round|minute|hour|day)s?(?:\/level)?)(?: \(D\))?$/;
+
 function buildMechanicDetailMetadata(
   facets: MechanicFacetRow[],
 ): SpellMechanicDetailMetadata | undefined {
@@ -757,6 +762,14 @@ function buildMechanicDetailMetadata(
     } else if (facet.mechanicType === "area") {
       metadata.area = detail;
     } else if (facet.mechanicType === "duration") {
+      if (
+        detail.displayCoverage === "complete" &&
+        detail.normalizedText &&
+        ["instantaneous", "permanent", "concentration", "timed"].includes(detail.category) &&
+        !SIMPLE_DURATION.test(detail.normalizedText)
+      ) {
+        detail.category = "duration_phrase";
+      }
       metadata.duration = {
         ...detail,
         ...(facet.reviewStatus === "accepted"

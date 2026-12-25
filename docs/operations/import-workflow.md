@@ -208,10 +208,20 @@ fresh full candidate, including changed review issues, filter membership and
 retained annotations. Follow the content sequence and search checks below.
 Deploy and verify the [detail API](../modules/server.md) on all instances
 before activating new facets. Verify distinct detail categories for compound
-ranges and for complete saving throw and spell resistance phrases. Older
-clients use those categories to retain the full raw fallback. An older API
+ranges and for complete duration, saving throw and spell resistance phrases.
+Check full raw fallback in older clients for all four fields. An older API
 paired with new facets can still lose branches or conditions in older clients.
 Restore the previous content snapshot before reverting the API.
+
+Duration phrases use whole values, including concentration limits, additional
+time, level divisors, dismissal, discharge, expenditure and trigger conditions.
+The detail API projects complete phrases in filterable duration categories as
+`duration_phrase` so older clients retain the raw clauses. The stored category
+and flags stay unchanged. Previously reviewed durations in `special` remain
+outside all public filters even after acceptance. Only equivalent close and
+medium spellings use the standard ranges. A close increment of 5 feet per
+level remains partial. Compare accepted filter membership by spell as well
+as review totals.
 
 `npm run -w data-tools rules:content:review` inventories these
 facets read-only; `detail_only` output must not be promoted into public filters.

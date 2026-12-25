@@ -19,6 +19,7 @@ function hasMechanicText(value?: string | null) {
 function Field({
   label,
   value,
+  valueClassName,
   notes = [],
   noteLabel,
   translateNote,
@@ -26,6 +27,7 @@ function Field({
 }: {
   label: string;
   value?: string | null;
+  valueClassName?: string;
   notes?: MechanicDetailNoteKey[];
   noteLabel?: string;
   translateNote?: (key: MechanicDetailNoteKey) => string;
@@ -43,7 +45,12 @@ function Field({
       <dt className="text-xs font-medium leading-5 text-muted-foreground">
         {label}
       </dt>
-      <dd className="min-w-0 break-words text-sm leading-5 text-foreground/85">
+      <dd
+        className={cn(
+          "min-w-0 break-words text-sm leading-5 text-foreground/85",
+          valueClassName,
+        )}
+      >
         <span>{hasMechanicText(value) ? value : "—"}</span>
         {notes.length > 0 && noteLabel && translateNote && (
           <span className="mt-1 block text-xs leading-5 text-muted-foreground">
@@ -122,6 +129,7 @@ export function MechanicsSection({ casting }: { casting: SpellCasting }) {
         <Field
           label={t("mechanics.duration")}
           value={displayValue("duration", casting.duration)}
+          valueClassName={isChinese ? "text-balance" : ""}
           notes={notes.duration}
           noteLabel={noteLabel}
           translateNote={translateNote}
