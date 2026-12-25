@@ -5,7 +5,7 @@ import path from "node:path";
 import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import Database from "better-sqlite3";
-import { closeoutAcceptance, closeoutRevision, previousClassSourceRevision, acceptedClassSourceRevision, classSourceEvidenceRevision,
+import { indexedAcceptance, indexedRevision, closeoutAcceptance, closeoutRevision, previousClassSourceRevision, acceptedClassSourceRevision, classSourceEvidenceRevision,
   classSourceScope, type ClassSourceHandoff } from "./import";
 import { loadAcceptedClassSources, importClassSources } from "./import";
 import { seedArdent } from "./ardent-test-fixture";
@@ -98,17 +98,42 @@ export function createClassSourceFixture(root: string) {
       id: 5000 + i, classId: 2000 + i, level: 4, name: `Owner ${i}`, slug: `owner-${i}`, prestige: 0,
     })),
   });
+  const additions = [
+    [19,461,515], [33,778,887], [33,779,888], [33,781,890], [33,784,893],
+    [33,785,894], [37,124,163], [37,132,171], [47,725,819], [54,164,203],
+    [94,466,523], [96,68,85], [96,69,87],
+  ] as const;
+  const indexed = additions.map(([book, id, variant]) => ({
+    key: `${book}:${id}:${variant}`, name: `Class ${id}`, slug: `class-${id}`,
+    prestige: book === 96 ? 0 : 1, page: 2, publication: `Book ${book}`,
+    editionName: book === 54 ? "Current" : "Legacy",
+    edition: book === 54 ? "DnD 3.5" : "DnD 3.0",
+    basis: book === 54 ? "chm-entry" : "rules-variant",
+    directory: "Contents.hhc:1", review: "Synthetic context",
+  }));
+  save(indexedRevision, "class-sources/issue-823/decisions.json", {
+    acceptance: indexedAcceptance, baselineCommit: closeoutRevision, chmRevision: chm,
+    scope: "Synthetic publication identity only", rows: indexed,
+  });
   const rulesPath = path.join(root, "rules.sqlite");
   const rules = new Database(rulesPath);
-  rules.exec(`CREATE TABLE dnd_dndedition(id INTEGER PRIMARY KEY, system TEXT);
-    INSERT INTO dnd_dndedition VALUES(1,'DnD 3.5');
-    CREATE TABLE dnd_rulebook(id INTEGER PRIMARY KEY, dnd_edition_id INTEGER);
+  rules.exec(`CREATE TABLE dnd_dndedition(id INTEGER PRIMARY KEY, system TEXT, name TEXT);
+    INSERT INTO dnd_dndedition VALUES(1,'DnD 3.5','Current'),(2,'DnD 3.0','Legacy');
+    CREATE TABLE dnd_rulebook(id INTEGER PRIMARY KEY, dnd_edition_id INTEGER, name TEXT);
+    CREATE TABLE idx_spell_class_level(class_id INTEGER);
     CREATE TABLE dnd_characterclass(id INTEGER PRIMARY KEY,name TEXT,slug TEXT,prestige INTEGER);
     CREATE TABLE dnd_characterclassvariant(id INTEGER PRIMARY KEY,character_class_id INTEGER,rulebook_id INTEGER,page INTEGER);`);
   for (const c of classes) rules.prepare("INSERT INTO dnd_characterclass VALUES(?,?,?,?)").run(c.id, c.name, c.slug, c.prestige);
   const all = [...groups.supported, ...groups.excluded, ...groups.uncertain];
-  for (const id of new Set(all.map((row) => row.rulebook_id))) rules.prepare("INSERT INTO dnd_rulebook VALUES(?,1)").run(id);
+  for (const id of new Set(all.map((row) => row.rulebook_id))) rules.prepare("INSERT INTO dnd_rulebook VALUES(?,1,NULL)").run(id);
   for (const row of all) rules.prepare("INSERT INTO dnd_characterclassvariant VALUES(?,?,?,?)").run(row.id, row.character_class_id, row.rulebook_id, row.page);
+  for (const [index, [book, id, variant]] of additions.entries()) {
+    const row = indexed[index]!;
+    rules.prepare("INSERT OR IGNORE INTO dnd_rulebook VALUES(?,?,?)").run(book, book === 54 ? 1 : 2, row.publication);
+    rules.prepare("INSERT INTO dnd_characterclass VALUES(?,?,?,?)").run(id, row.name, row.slug, row.prestige);
+    rules.prepare("INSERT INTO dnd_characterclassvariant VALUES(?,?,?,?)").run(variant, id, book, row.page);
+  }
+  rules.exec("INSERT INTO idx_spell_class_level SELECT id FROM dnd_characterclass");
   rules.close();
   // Child CLI processes get exactly the same fake Git transport. Production has
   // no configurable revision/reader seam; file equality/identity checks stay real.

@@ -7,6 +7,9 @@ import type Database from "better-sqlite3";
 export const closeoutRevision = "d21381f9074994129c3d0a6f90499bf9a378e32d";
 export const closeoutAcceptance = "https://github.com/FrankHZ/dnd3.5-spellbook/issues/781";
 
+export const indexedRevision = "02d5dabfe13bc3b766abe0c113d7818cf459a9b7";
+export const indexedAcceptance = "https://github.com/FrankHZ/dnd3.5-spellbook/issues/823";
+
 export function readFixedInput<T>(dataRoot: string, file: string, revision: string, workingFile = file): T {
   const committed = execFileSync("git", [
     "-C",
@@ -54,13 +57,13 @@ export type ClassSourceRow = {
   evidenceJson: string;
 };
 type StoredHandoff = {
+  readonly previous?: StoredHandoff;
   readonly revision: string;
   readonly sourceRevision: string;
   readonly rows: readonly Readonly<ClassSourceRow>[];
 };
 export type ClassSourceHandoff = StoredHandoff & {
   readonly previous: StoredHandoff;
-  readonly original?: StoredHandoff;
 };
 // A revision label alone cannot authorize arbitrary caller-supplied rows. Only
 // this loader can mint an immutable handoff after fixed Git/identity validation.
@@ -364,7 +367,7 @@ export function loadClassSourceCloseout(
   assert.equal(supported.length, 73);
   assert.equal(new Set(supported.map((row) => row.classId)).size, 69);
   const handoff = Object.freeze({
-    revision: closeoutRevision, previous, original: previous.previous,
+    revision: closeoutRevision, previous,
     sourceRevision: JSON.stringify({
       ...JSON.parse(previous.sourceRevision), userDecision: closeoutAcceptance,
     }),
@@ -374,6 +377,75 @@ export function loadClassSourceCloseout(
   return handoff;
 }
 
+/** Bind each remaining indexed class to its sole variant across both editions. */
+export function loadIndexedClassSources(dataRoot: string, rules: Database.Database) {
+  const previous = loadClassSourceCloseout(dataRoot, rules);
+  const input = readFixedInput<{
+    acceptance: string;
+    baselineCommit: string;
+    chmRevision: string;
+    scope: string;
+    rows: {
+      key: string; name: string; slug: string; prestige: number; page: number;
+      publication: string; editionName: string; edition: string;
+      basis: string; directory: string; review: string;
+    }[];
+  }>(dataRoot, "class-sources/issue-823/decisions.json", indexedRevision);
+  assert.equal(input.acceptance, indexedAcceptance);
+  assert.equal(input.baselineCommit, previous.revision);
+  assert.equal(input.chmRevision, chmRevision);
+  assert(input.scope.trim());
+  assert.deepEqual(input.rows.map((row) => row.key).sort(), [
+    "19:461:515", "33:778:887", "33:779:888", "33:781:890", "33:784:893",
+    "33:785:894", "37:124:163", "37:132:171", "47:725:819", "54:164:203",
+    "94:466:523", "96:68:85", "96:69:87",
+  ]);
+  const variants = rules.prepare(`SELECT v.rulebook_id || ':' || c.id || ':' || v.id AS key,
+    c.name, c.slug, c.prestige, v.page, b.name AS publication,
+    e.name AS editionName, e.system AS edition
+    FROM dnd_characterclassvariant v JOIN dnd_characterclass c ON c.id=v.character_class_id
+    LEFT JOIN dnd_rulebook b ON b.id=v.rulebook_id
+    LEFT JOIN dnd_dndedition e ON e.id=b.dnd_edition_id WHERE v.character_class_id=?`);
+  const rows = [...previous.rows];
+  for (const decision of input.rows) {
+    const { basis, directory, review, ...identity } = decision;
+    const [rulebookId, classId, variantId] = decision.key.split(":").map(Number) as [number, number, number];
+    assert.deepEqual(variants.all(classId), [identity], `Stale or ambiguous variant ${decision.key}`);
+    assert.equal(identity.edition, variantId === 203 ? "DnD 3.5" : "DnD 3.0");
+    assert.equal(identity.prestige, rulebookId === 96 ? 0 : 1);
+    assert.equal(basis, variantId === 203 ? "chm-entry" : "rules-variant");
+    assert(/^Contents[.]hhc:[1-9][0-9]*$/.test(directory) && review.trim());
+    rows.push(Object.freeze({
+      variantId, classId, rulebookId, name: identity.name, slug: identity.slug,
+      prestige: identity.prestige, listKind: "spells", disposition: "supported",
+      relation: "class-entry", evidenceJson: JSON.stringify({
+        authority: "user-accepted-publication-identity", acceptance: input.acceptance,
+        decisionRevision: indexedRevision, scope: input.scope, chmRevision, decision,
+      }),
+    }));
+  }
+  const supported = rows.filter((row) => row.disposition === "supported");
+  const ids = new Set(supported.map((row) => row.classId));
+  assert.equal(supported.length, 86);
+  assert.equal(ids.size, 82);
+  assert.deepEqual(new Set(rules.prepare("SELECT DISTINCT class_id FROM idx_spell_class_level")
+    .pluck().all()), ids, "Indexed class coverage changed");
+  const handoff = Object.freeze({
+    revision: indexedRevision, previous,
+    sourceRevision: JSON.stringify({
+      ...JSON.parse(previous.sourceRevision), indexedClassDecision: indexedAcceptance,
+    }),
+    rows: Object.freeze(rows.sort((a, b) => a.variantId - b.variantId)),
+  });
+  authenticated.add(handoff);
+  return handoff;
+}
+
+function scopeOf(handoff: StoredHandoff) {
+  return handoff.revision === indexedRevision
+    ? "indexed-dnd30-dnd35-82-classes-97-version-leads" : classSourceScope;
+}
+
 /** Owns only the fixed mapping overlay and its acceptance metadata. */
 export function importClassSources(
   db: Database.Database,
@@ -381,84 +453,79 @@ export function importClassSources(
   apply = false,
 ) {
   assert(
-    handoff.revision === acceptedClassSourceRevision || handoff.revision === closeoutRevision,
+    [acceptedClassSourceRevision, closeoutRevision, indexedRevision].includes(handoff.revision),
     "Unaccepted handoff revision; downgrade forbidden",
   );
   assert(
     authenticated.has(handoff), "Require the authenticated immutable handoff loader",
   );
-  const inspect = (): "empty" | "original" | "previous" | "after" => {
+  const inspect = (): StoredHandoff | undefined => {
     const tables = db.prepare(
       "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('ClassSourceImport','ClassSourceMapping')",
     ).all();
     assert(tables.length === 0 || tables.length === 2, "Partial class-source schema");
     if (!tables.length) {
       assert(!apply, "Apply requires the maintained content migration first");
-      return "empty";
+      return undefined;
     }
     const imports = db.prepare("SELECT * FROM ClassSourceImport").all();
     const rows = db.prepare("SELECT * FROM ClassSourceMapping ORDER BY variantId").all();
     if (!imports.length) {
       assert.equal(rows.length, 0, "Unbound source rows");
-      return "empty";
+      return undefined;
     }
     const revision = (imports[0] as { handoffRevision: string }).handoffRevision;
-    const expected = [handoff, handoff.previous, handoff.original].find(
-      (candidate) => candidate?.revision === revision,
-    );
+    let expected: StoredHandoff | undefined = handoff;
+    while (expected && expected.revision !== revision) expected = expected.previous;
     assert(expected, "Existing handoff metadata differs");
     assert.deepEqual(imports, [{
       id: 1, handoffRevision: expected.revision,
-      sourceRevision: expected.sourceRevision, scope: classSourceScope,
+      sourceRevision: expected.sourceRevision, scope: scopeOf(expected),
     }], "Existing handoff metadata differs");
     assert.deepEqual(rows, expected.rows, "Persisted class-source state differs");
-    return expected === handoff ? "after" : expected === handoff.previous ? "previous" : "original";
+    return expected;
   };
   const before = inspect();
-  if (apply && before !== "after") {
+  if (apply && before !== handoff) {
     assert(!db.inTransaction, "Importer owns its transaction");
     db.transaction(() => {
       assert.equal(inspect(), before, "Source state changed before write");
       const total = () => db.prepare("SELECT total_changes()").pluck().get() as number;
       const start = total();
+      const existing = new Map(before?.rows.map((row) => [row.variantId, row]));
+      const columns =
+        "variantId classId rulebookId name slug prestige listKind disposition relation evidenceJson".split(" ");
+      const insert = db.prepare(
+        `INSERT INTO ClassSourceMapping (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`,
+      );
+      const update = db.prepare(
+        "UPDATE ClassSourceMapping SET disposition=?, relation=?, evidenceJson=? WHERE variantId=?",
+      );
       let changedRows = 0;
-      if (before !== "empty") {
-        const predecessor = handoff[before]!;
-        const update = db.prepare(
-          "UPDATE ClassSourceMapping SET disposition=?, relation=?, evidenceJson=? WHERE variantId=?",
-        );
-        for (const [index, row] of handoff.rows.entries()) {
-          if (predecessor.rows[index]!.disposition === row.disposition) continue;
-          changedRows++;
-          assert.equal(
-            update.run(row.disposition, row.relation, row.evidenceJson, row.variantId).changes,
-            1,
-          );
-        }
-        db.prepare(
-          "UPDATE ClassSourceImport SET handoffRevision=?, sourceRevision=? WHERE id=1",
-        ).run(handoff.revision, handoff.sourceRevision);
-      } else {
-        changedRows = handoff.rows.length;
-        const columns =
-          "variantId classId rulebookId name slug prestige listKind disposition relation evidenceJson".split(" ");
-        const insert = db.prepare(
-          `INSERT INTO ClassSourceMapping (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`,
-        );
-        for (const row of handoff.rows)
-          insert.run(...columns.map((key) => row[key as keyof ClassSourceRow]));
-        db.prepare("INSERT INTO ClassSourceImport VALUES (1,?,?,?)").run(
-          handoff.revision, handoff.sourceRevision, classSourceScope,
-        );
+      for (const row of handoff.rows) {
+        const old = existing.get(row.variantId);
+        if (!old) {
+          assert.equal(insert.run(...columns.map((key) => row[key as keyof ClassSourceRow])).changes, 1);
+        } else if (old.disposition !== row.disposition) {
+          assert.equal(update.run(row.disposition, row.relation, row.evidenceJson, row.variantId).changes, 1);
+        } else continue;
+        changedRows++;
       }
-      if (handoff.revision === closeoutRevision)
+      db.prepare(before
+        ? "UPDATE ClassSourceImport SET handoffRevision=?, sourceRevision=?, scope=? WHERE id=1"
+        : "INSERT INTO ClassSourceImport VALUES (1,?,?,?)"
+      ).run(handoff.revision, handoff.sourceRevision, scopeOf(handoff));
+      if (handoff.revision !== acceptedClassSourceRevision)
         assert.equal(total() - start, changedRows + 1, "Unexpected mapping side effects");
-      assert.equal(inspect(), "after");
+      assert.equal(inspect(), handoff);
     }).immediate();
     return { state: "after", changed: true, wouldChange: false, rows: handoff.rows.length };
   }
   return {
-    state: before === "after" ? "after" : "before", predecessor: before,
-    changed: false, wouldChange: before !== "after", rows: handoff.rows.length,
+    state: before === handoff ? "after" : "before",
+    predecessor: !before ? "empty" : before === handoff ? "after"
+      : before === handoff.previous ? "previous"
+      : before.revision === previousClassSourceRevision ? "original" : "publisher",
+    changed: false, wouldChange: before !== handoff, rows: handoff.rows.length,
   };
 }

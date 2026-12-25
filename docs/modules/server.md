@@ -89,7 +89,9 @@ reports sanitized file role state, the active spell read source, the latest
 source data or full filesystem paths.
 
 `GET /api/rulebooks/publication-stats` returns one aggregate `items` array for
-all DnD 3.5 rulebook identities, including books with no local canonical spells.
+all DnD 3.5 rulebook identities, including books with no local canonical spells,
+plus DnD 3.0 books with an activated supported class source. The selectable
+`/api/rulebooks` catalog remains limited to 3.5 books with spells.
 `siteSpellCount` counts distinct `SpellContent.id` grouped by canonical
 `sourceRulebookId`, independently of the legacy read rollback setting. It is
 the site's canonical content count, not the original book's spell total or QA

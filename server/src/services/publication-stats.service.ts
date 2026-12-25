@@ -13,12 +13,7 @@ export async function listPublicationStats(
   i18n: I18nContext,
 ): Promise<PublicationStats[]> {
   // Fixed aggregate queries, independent of browse's spell-availability scope.
-  const [books, counts, tables] = await Promise.all([
-    rulesPrisma.rulebook.findMany({
-      where: { edition: { system: DND_SYSTEM } },
-      select: { id: true },
-      orderBy: { id: "asc" },
-    }),
+  const [counts, tables] = await Promise.all([
     contentPrisma.$queryRaw<Array<{ rulebookId: number; count: bigint }>>`
       SELECT sourceRulebookId AS rulebookId, COUNT(DISTINCT id) AS count
       FROM SpellContent GROUP BY sourceRulebookId`,
@@ -71,6 +66,21 @@ export async function listPublicationStats(
         orderBy: [{ name: "asc" }, { classId: "asc" }, { variantId: "asc" }],
       })
     : [];
+  // The picker stays 3.5-only. Scope filtering also needs known 3.0 sources,
+  // including books with no spells in the selected availability union.
+  const sourceBooks = rows
+    .filter((row) => row.disposition === "supported")
+    .map((row) => row.rulebookId);
+  const books = await rulesPrisma.rulebook.findMany({
+    where: {
+      OR: [
+        { edition: { system: DND_SYSTEM } },
+        { edition: { system: "DnD 3.0" }, id: { in: sourceBooks } },
+      ],
+    },
+    select: { id: true },
+    orderBy: { id: "asc" },
+  });
   const overlays =
     i18n.lang === "en" || !rows.length
       ? []
