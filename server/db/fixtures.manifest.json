@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "dataRoots": [
-    "data/mechanic-translations/casting_time.jsonl",
+    "data/mechanic-translations",
     "data/rulebook-labels",
     "data/rulebook-publications",
     "data/short-desc-normalized",
@@ -14,6 +14,55 @@
   "mappings": [
     {
       "dataPath": "data/mechanic-translations/casting_time.jsonl",
+      "portableFixturePaths": [
+        "server/db/content/fixtures/portable/mechanic-translations.jsonl"
+      ],
+      "note": "Synthetic exact-value decisions cover translated and deferred groups."
+    },
+    {
+      "dataPath": "data/mechanic-translations/range.jsonl",
+      "portableFixturePaths": [
+        "server/db/content/fixtures/portable/mechanic-translations.jsonl"
+      ],
+      "note": "Synthetic exact-value decisions cover translated and deferred groups."
+    },
+    {
+      "dataPath": "data/mechanic-translations/target.jsonl",
+      "portableFixturePaths": [
+        "server/db/content/fixtures/portable/mechanic-translations.jsonl"
+      ],
+      "note": "Synthetic exact-value decisions cover translated and deferred groups."
+    },
+    {
+      "dataPath": "data/mechanic-translations/effect.jsonl",
+      "portableFixturePaths": [
+        "server/db/content/fixtures/portable/mechanic-translations.jsonl"
+      ],
+      "note": "Synthetic exact-value decisions cover translated and deferred groups."
+    },
+    {
+      "dataPath": "data/mechanic-translations/area.jsonl",
+      "portableFixturePaths": [
+        "server/db/content/fixtures/portable/mechanic-translations.jsonl"
+      ],
+      "note": "Synthetic exact-value decisions cover translated and deferred groups."
+    },
+    {
+      "dataPath": "data/mechanic-translations/duration.jsonl",
+      "portableFixturePaths": [
+        "server/db/content/fixtures/portable/mechanic-translations.jsonl"
+      ],
+      "note": "Synthetic exact-value decisions cover translated and deferred groups."
+    },
+    {
+      "dataPath": "data/mechanic-translations/saving_throw.jsonl",
+      "portableFixturePaths": [
+        "server/db/content/fixtures/portable/mechanic-translations.jsonl"
+      ],
+      "note": "Synthetic exact-value decisions cover translated and deferred groups."
+    },
+    {
+      "dataPath": "data/mechanic-translations/spell_resistance.jsonl",
       "portableFixturePaths": [
         "server/db/content/fixtures/portable/mechanic-translations.jsonl"
       ],

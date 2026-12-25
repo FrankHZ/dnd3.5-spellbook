@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { constants, DatabaseSync } from "node:sqlite";
 import { repoRoot } from "../shared/env";
 import { MECHANIC_TYPES } from "./mechanics";
-import { checkFile, checkTranslations, rehearseTranslations } from "./mechanic-translations";
+import { checkFile, checkTranslations } from "./mechanic-translations";
+import { rehearseTranslations, runImport } from "./mechanic-translations-import";
 
 const field = "casting_time";
 const input = fs.readFileSync(
@@ -74,43 +75,65 @@ for (const change of [
   assert.throws(() => check());
   db.exec("ROLLBACK TO drift; RELEASE drift");
 }
-const apply = (text = input) => rehearseTranslations(db, accepted, text);
-db.exec("UPDATE SpellContent SET sourceRulebookId=2 WHERE id='b'");
-assert.throws(() => apply(), /Candidate changed/);
-db.exec("UPDATE SpellContent SET sourceRulebookId=1 WHERE id='b'");
-assert.throws(() => apply(input.replace("日出前", "日出后")), /Candidate changed/);
-assert.throws(() => apply(input.replace("冲突", "歧义")), /Candidate changed/);
-const original = () => db.prepare("SELECT * FROM SpellMechanicFacet").all();
-const baseline = original();
-assert.deepEqual(apply(), { changed: true });
-assert.deepEqual(apply(), { changed: false });
-assert.deepEqual(original(), baseline);
-const projected = () =>
-  db
-    .prepare("SELECT spellId FROM SpellMechanicTranslation ORDER BY spellId")
-    .all()
-    .map((row) => row.spellId);
-assert.deepEqual(projected(), ["a", "b", "c"]);
-db.exec("DELETE FROM SpellMechanicTranslation WHERE spellId='b'");
-assert.throws(() => apply(), /Existing translation drift/);
-db.exec(`DELETE FROM SpellMechanicTranslation;
-  CREATE TRIGGER fail BEFORE INSERT ON SpellMechanicTranslation WHEN NEW.spellId='c'
-  BEGIN SELECT RAISE(ABORT,'stop'); END`);
-assert.throws(() => apply(), /stop/);
-assert.deepEqual(projected(), []);
-assert.deepEqual(original(), baseline);
-db.exec("DROP TRIGGER fail");
 for (const key of MECHANIC_TYPES.slice(1)) {
   const column =
     key === "spell_resistance" ? "resistance" : key === "saving_throw" ? "savingThrow" : key;
   db.exec(`UPDATE SpellContent SET ${column}Raw=castingTimeRaw;
     INSERT INTO SpellMechanicFacet SELECT spellId,'${key}','${key}',rawText,displayCoverage,normalizedText
     FROM SpellMechanicFacet WHERE mechanicType='casting_time'`);
-  const other = input.replaceAll(field, key);
-  rehearseTranslations(db, checkTranslations(db, key, other), other);
 }
-assert.equal(apply().changed, true);
-assert.equal(projected().length, 3 * MECHANIC_TYPES.length);
+const digest = "b5846f1461afe64e2d7386e76cee0c718acce89af105338cfb4b832defe2f4eb";
+const inputs = new Map(MECHANIC_TYPES.map((key) => [key, input.replaceAll(field, key)]));
+const apply = (text = input) => rehearseTranslations(db, new Map(inputs).set(field, text), digest);
+for (const change of [
+  "UPDATE SpellContent SET sourceRulebookId=2 WHERE id='b'",
+  "UPDATE RulebookContent SET editionId=3 WHERE legacyRulebookId=2",
+  "UPDATE SpellMechanicFacet SET displayCoverage='partial' WHERE spellId='d'",
+]) {
+  db.exec(change);
+  assert.throws(() => apply(), /Changed translation/);
+  db.exec("UPDATE SpellContent SET sourceRulebookId=1 WHERE id='b';" +
+    "UPDATE RulebookContent SET editionId=2 WHERE legacyRulebookId=2;" +
+    "UPDATE SpellMechanicFacet SET displayCoverage='review' WHERE spellId='d'");
+}
+assert.throws(() => apply(input.replace("日出前", "日出后")), /Changed translation/);
+assert.throws(() => apply(input.replace("冲突", "歧义")), /Changed translation/);
+const original = () => db.prepare("SELECT * FROM SpellMechanicFacet").all();
+const baseline = original();
+// Deny the final integrity check after all eight fields have been inserted.
+const changes = () => db.prepare("SELECT total_changes() AS n").get()!.n as number;
+const before = changes();
+db.setAuthorizer((action, arg) =>
+  action === constants.SQLITE_PRAGMA && arg === "integrity_check"
+    ? constants.SQLITE_DENY : constants.SQLITE_OK);
+assert.throws(() => apply(), /authorized/);
+db.setAuthorizer(null);
+assert.equal(changes() - before, 24);
+assert.equal(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='SpellMechanicTranslation'").get(), undefined);
+assert.deepEqual(apply(), { changed: true, translated: 24, deferred: 16 });
+const installed = changes();
+assert.deepEqual(apply(), { changed: false, translated: 24, deferred: 16 });
+assert.equal(changes(), installed);
+assert.deepEqual(original(), baseline);
+for (const key of MECHANIC_TYPES) {
+  assert.deepEqual(db.prepare(`SELECT spellId FROM SpellMechanicTranslation
+    WHERE mechanicType=? ORDER BY spellId`).all(key).map((row) => row.spellId), ["a", "b", "c"]);
+}
+for (const change of [
+  "DELETE FROM SpellMechanicTranslation WHERE spellId='b'",
+  "DELETE FROM SpellMechanicTranslation WHERE mechanicType='area'",
+  "DELETE FROM SpellMechanicTranslation",
+  "UPDATE SpellMechanicTranslation SET zh='日出后' WHERE spellId='a'",
+  "INSERT INTO SpellMechanicTranslation VALUES ('a','unknown','Before sunrise','日出前')",
+  "INSERT INTO SpellMechanicTranslation VALUES ('d','duration','Variable chime','变更')",
+  "ALTER TABLE SpellMechanicTranslation ADD COLUMN extra TEXT",
+  "CREATE INDEX extra ON SpellMechanicTranslation(zh)",
+]) {
+  db.exec(change);
+  assert.throws(() => apply(), /translation/i);
+  db.exec("DROP TABLE SpellMechanicTranslation");
+  assert.equal(apply().changed, true);
+}
 db.close();
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "translations-"));
@@ -118,9 +141,29 @@ try {
   const file = path.join(temp, "fixture #1.sqlite");
   const disk = new DatabaseSync(file);
   disk.exec(fixture);
-  assert.throws(() => rehearseTranslations(disk, accepted, input), /in-memory/);
+  assert.throws(() => rehearseTranslations(disk, inputs, digest), /in-memory/);
   disk.close();
   const bytes = fs.readFileSync(file);
+  const target = path.join(temp, "content.sqlite");
+  for (const args of [[], ["--content-db", "content.sqlite"], ["--content-db", target, "--apply"],
+    ["--content-db", target, "--apply", "--expect-sha256", "invalid"]]) {
+    assert.throws(() => runImport(args), /Usage/);
+  }
+  assert.throws(() => runImport(["--content-db", target]), /ENOENT/);
+  assert(!fs.existsSync(target));
+  assert.throws(() => runImport(["--content-db", file]), /target/);
+  fs.copyFileSync(file, target);
+  const args = ["--content-db", target, "--apply", "--expect-sha256", "0".repeat(64)];
+  assert.throws(() => runImport(args), /fingerprint/);
+  const wal = new DatabaseSync(target);
+  wal.exec("PRAGMA journal_mode=WAL");
+  wal.close();
+  assert.throws(() => runImport(args), /rollback-journal/);
+  assert(!fs.existsSync(target + "-wal"));
+  fs.copyFileSync(file, target);
+  fs.writeFileSync(target + "-journal", "");
+  assert.throws(() => runImport(args), /sidecar/);
+  assert.deepEqual(fs.readFileSync(target), bytes);
   assert.deepEqual(checkFile(file, field, input), { ...accepted.summary, changed: true });
   assert.deepEqual(fs.readFileSync(file), bytes);
   fs.writeFileSync(file + "-wal", "");
